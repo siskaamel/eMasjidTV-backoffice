@@ -89,7 +89,8 @@
 
             <div class="w-7 h-7 rounded-lg
                         bg-emerald-500/10
-                        flex items-center justify-center
+                        flex items-center
+                        justify-center
                         shrink-0">
 
                 <i class="fa-solid fa-circle-check text-xs"></i>
@@ -137,7 +138,9 @@
                     </p>
 
                     <p class="text-2xl font-bold text-white mt-2">
-                        {{ $masjids->total() }}
+
+                        {{ $totalMasjid }}
+
                     </p>
 
                     <p class="text-xs text-slate-600 mt-1">
@@ -149,7 +152,8 @@
                 <div class="w-10 h-10 rounded-lg
                             bg-emerald-500/10
                             border border-emerald-500/20
-                            flex items-center justify-center">
+                            flex items-center
+                            justify-center">
 
                     <i class="fa-solid fa-mosque
                               text-emerald-400">
@@ -180,7 +184,7 @@
 
                     <p class="text-2xl font-bold text-emerald-400 mt-2">
 
-                        {{ $masjids->getCollection()->where('is_active', true)->count() }}
+                        {{ $totalAktif }}
 
                     </p>
 
@@ -193,7 +197,8 @@
                 <div class="w-10 h-10 rounded-lg
                             bg-emerald-500/10
                             border border-emerald-500/20
-                            flex items-center justify-center">
+                            flex items-center
+                            justify-center">
 
                     <span class="relative flex h-3 w-3">
 
@@ -240,7 +245,7 @@
 
                     <p class="text-2xl font-bold text-slate-400 mt-2">
 
-                        {{ $masjids->getCollection()->where('is_active', false)->count() }}
+                        {{ $totalNonaktif }}
 
                     </p>
 
@@ -253,7 +258,8 @@
                 <div class="w-10 h-10 rounded-lg
                             bg-slate-800
                             border border-slate-700
-                            flex items-center justify-center">
+                            flex items-center
+                            justify-center">
 
                     <i class="fa-solid fa-ban
                               text-slate-500">

@@ -15,13 +15,16 @@ class Content extends Model
         'type',
         'content_text',
         'file_path',
-        'thumbnail',
-        'duration',
+        'waveform',
         'order_number',
+        'duration',
         'is_active',
-        'schedule_start',
-        'schedule_end',
         'created_by'
+    ];
+
+    protected $casts = [
+        'waveform' => 'array',
+        'is_active' => 'boolean',
     ];
 
 

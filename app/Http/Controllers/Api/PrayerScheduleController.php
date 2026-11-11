@@ -5,25 +5,37 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Masjid;
 use App\Models\PrayerSchedule;
-use App\Services\AladhanService;
+use App\Services\KhgtService;
+use App\Services\SimasService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class PrayerScheduleController extends Controller
 {
-    protected AladhanService $aladhanService;
+    protected SimasService $simasService;
+    protected KhgtService $khgtService;
 
-    public function __construct(AladhanService $aladhanService)
-    {
-        $this->aladhanService = $aladhanService;
+    public function __construct(
+        SimasService $simasService,
+        KhgtService $khgtService
+    ) {
+        $this->simasService = $simasService;
+        $this->khgtService = $khgtService;
     }
 
+    /**
+     * Sinkronisasi jadwal sholat 30 hari ke depan.
+     *
+     * Tanggal yang sudah tersedia di database
+     * tidak akan diminta ulang ke provider.
+     */
     public function sync(
         Request $request,
         int $masjidId,
-    ): JsonResponse{
+    ): JsonResponse {
         $request->validate([
             'date' => [
                 'nullable',
@@ -31,181 +43,48 @@ class PrayerScheduleController extends Controller
             ],
         ]);
 
+        // ============================================================
+        // 1. AMBIL MASJID
+        // ============================================================
+
         $masjid = Masjid::find($masjidId);
-        if(!$masjid){
+
+        if (!$masjid) {
             return response()->json([
                 'success' => false,
                 'message' => 'Masjid tidak ditemukan.',
-
             ], 404);
         }
 
-        if(!$masjid->is_active){
+        // ============================================================
+        // 2. CEK STATUS MASJID
+        // ============================================================
+
+        if (!$masjid->is_active) {
             return response()->json([
                 'success' => false,
                 'message' => 'Masjid tidak aktif.',
             ], 403);
         }
-        if (
-            $masjid->latitude === null ||
-            $masjid->longitude === null 
-        ){
+
+        // ============================================================
+        // 3. CEK JENIS JADWAL
+        // ============================================================
+
+        if (!in_array(
+            $masjid->type_jadwal_sholat,
+            ['nasional', 'muhammadiyah'],
+            true
+        )) {
             return response()->json([
                 'success' => false,
-                'message' => 'Masjid tidak memiliki koordinat (latitude/longitude).',
+                'message' => 'Jenis jadwal sholat belum dipilih.',
             ], 422);
         }
 
-        $date = $request->input(
-            'date',
-            Carbon::now($masjid->timezone)->format('Y-m-d')
-        );
-
-        try{
-            $aladhanDate = Carbon::createFromFormat(
-                'Y-m-d',
-                $date
-            )->format('Y-m-d');
-
-            $data = $this->aladhanService->getPrayerSchedule(
-                (float) $masjid->latitude,
-                (float) $masjid->longitude,
-                $aladhanDate,
-            );
-
-            $timings = $data['timings'] ?? null;
-
-            if (!$timings){
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Jadwal sholat tidak ditemukan di response Aladhan.',
-                ], 502);
-            }
-
-            $prayerSchedule = PrayerSchedule::updateOrCreate(
-                [
-                    'masjid_id' => $masjid->id,
-                    'date' => $date,
-                ],
-                [
-                    'imsak' => $this->cleanTime(
-                        $timings['Imsak'] ?? null
-                    ),
-
-                    'subuh' => $this->cleanTime(
-                        $timings['Fajr'] ?? null
-                    ),
-
-                    'syuruq' => $this->cleanTime(
-                        $timings['Sunrise'] ?? null
-                    ),
-
-                    'dhuhur' => $this->cleanTime(
-                        $timings['Dhuhr'] ?? null
-                    ),
-
-                    'ashar' => $this->cleanTime(
-                        $timings['Asr'] ?? null
-                    ),
-
-                    'maghrib' => $this->cleanTime(
-                        $timings['Maghrib'] ?? null
-                    ),
-
-                    'isya' => $this->cleanTime(
-                        $timings['Isha'] ?? null
-                    ),
-
-                    'source' => 'aladhan',
-                ]
-            );
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Jadwal sholat berhasil disinkronkan.',
-                'data' => [
-                    'id' => $prayerSchedule->id,
-                    'masjid_id' => $prayerSchedule->masjid_id,
-                    'date' => $prayerSchedule->date
-                        ->format('Y-m-d'),
-
-                    'imsak' => $prayerSchedule->imsak,
-                    'subuh' => $prayerSchedule->subuh,
-                    'syuruq' => $prayerSchedule->syuruq,
-                    'dhuhur' => $prayerSchedule->dhuhur,
-                    'ashar' => $prayerSchedule->ashar,
-                    'maghrib' => $prayerSchedule->maghrib,
-                    'isya' => $prayerSchedule->isya,
-
-                    'source' => $prayerSchedule->source,
-                ],
-            ]);
-        } catch (Throwable $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Gagal melakukan sinkronisasi jadwal sholat.',
-                'error' => $e->getMessage(),
-            ], 500);
-        }
-    }
-
-    private function cleanTime(?string $time): ?string
-    {
-        if (!$time) {
-            return null;
-        }
-
-        return substr(trim($time), 0, 5);
-    }
-
-    /**
- * Ambil jadwal sholat hari ini.
- */
-public function today(int $masjidId): JsonResponse
-{
-    // ============================================================
-    // 1. AMBIL MASJID
-    // ============================================================
-
-    $masjid = Masjid::find($masjidId);
-
-    if (!$masjid) {
-        return response()->json([
-            'success' => false,
-            'message' => 'Masjid tidak ditemukan.',
-        ], 404);
-    }
-
-    // ============================================================
-    // 2. CEK STATUS MASJID
-    // ============================================================
-
-    if (!$masjid->is_active) {
-        return response()->json([
-            'success' => false,
-            'message' => 'Masjid tidak aktif.',
-        ], 403);
-    }
-
-    // ============================================================
-    // 3. TANGGAL HARI INI SESUAI TIMEZONE MASJID
-    // ============================================================
-
-    $today = Carbon::now($masjid->timezone)->format('Y-m-d');
-
-    // ============================================================
-    // 4. CEK JADWAL DI DATABASE
-    // ============================================================
-
-    $schedule = PrayerSchedule::where('masjid_id', $masjid->id)
-        ->where('date', $today)
-        ->first();
-
-    // ============================================================
-    // 5. JIKA BELUM ADA, AMBIL OTOMATIS DARI ALADHAN
-    // ============================================================
-
-    if (!$schedule) {
+        // ============================================================
+        // 4. CEK KOORDINAT
+        // ============================================================
 
         if (
             $masjid->latitude === null ||
@@ -214,107 +93,535 @@ public function today(int $masjidId): JsonResponse
             return response()->json([
                 'success' => false,
                 'message' =>
-                    'Masjid tidak memiliki koordinat latitude/longitude.',
+                    'Masjid tidak memiliki koordinat (latitude/longitude).',
             ], 422);
         }
 
-        try {
+        // ============================================================
+        // 5. TANGGAL AWAL
+        // ============================================================
 
-            // ----------------------------------------------------
-            // REQUEST KE ALADHAN
-            // ----------------------------------------------------
+        $timezone = $masjid->timezone ?: 'Asia/Jakarta';
 
-            $data = $this->aladhanService->getPrayerSchedule(
-                (float) $masjid->latitude,
-                (float) $masjid->longitude,
-                $today
-            );
+        $startDate = $request->filled('date')
+            ? Carbon::createFromFormat(
+                'Y-m-d',
+                $request->input('date'),
+                $timezone
+            )->startOfDay()
+            : Carbon::now($timezone)->startOfDay();
 
-            $timings = $data['timings'] ?? null;
+        // ============================================================
+        // 6. TARGET 30 HARI
+        // ============================================================
 
-            if (!$timings) {
+        $endDate = $startDate->copy()->addDays(29);
+
+        // ============================================================
+        // 7. BUAT DAFTAR TANGGAL
+        // ============================================================
+
+        $dates = [];
+
+        for (
+            $date = $startDate->copy();
+            $date->lte($endDate);
+            $date->addDay()
+        ) {
+            $dates[] = $date->format('Y-m-d');
+        }
+
+        // ============================================================
+        // 8. CEK TANGGAL YANG SUDAH ADA
+        // ============================================================
+
+        $existingDates = PrayerSchedule::where(
+            'masjid_id',
+            $masjid->id
+        )
+            ->whereBetween('date', [
+                $startDate->format('Y-m-d'),
+                $endDate->format('Y-m-d'),
+            ])
+            ->pluck('date')
+            ->map(function ($date) {
+                return Carbon::parse($date)->format('Y-m-d');
+            })
+            ->toArray();
+
+        $missingDates = array_values(
+            array_diff($dates, $existingDates)
+        );
+
+        // ============================================================
+        // 9. JIKA SUDAH LENGKAP 30 HARI
+        // ============================================================
+
+        if (empty($missingDates)) {
+            return response()->json([
+                'success' => true,
+                'message' =>
+                    'Jadwal sholat 30 hari sudah tersedia.',
+                'data' => [
+                    'masjid_id' => $masjid->id,
+                    'type_jadwal_sholat' =>
+                        $masjid->type_jadwal_sholat,
+                    'start_date' =>
+                        $startDate->format('Y-m-d'),
+                    'end_date' =>
+                        $endDate->format('Y-m-d'),
+                    'total_days' => count($dates),
+                    'existing_days' => count($existingDates),
+                    'requested_days' => 0,
+                    'saved_days' => 0,
+                    'failed_days' => 0,
+                    'failures' => [],
+                ],
+            ]);
+        }
+
+        // ============================================================
+        // 10. SIAPKAN MAPPING SIMAS
+        // ============================================================
+
+        $simasRegion = null;
+
+        if ($masjid->type_jadwal_sholat === 'nasional') {
+            $simasRegion = $this->getSimasRegion($masjid);
+
+            if (!$simasRegion) {
                 return response()->json([
                     'success' => false,
                     'message' =>
-                        'Jadwal sholat tidak ditemukan dari AlAdhan.',
-                ], 502);
+                        'Provinsi atau kabupaten/kota tidak ditemukan berdasarkan kode Kemendagri kecamatan masjid.',
+                ], 422);
             }
+        }
 
-            // ----------------------------------------------------
-            // SIMPAN KE DATABASE
-            // ----------------------------------------------------
+        // ============================================================
+        // 11. PROSES TANGGAL YANG BELUM ADA
+        // ============================================================
 
-            $schedule = PrayerSchedule::updateOrCreate(
+        $savedDays = 0;
+        $failedDays = 0;
+        $failures = [];
+
+        foreach ($missingDates as $date) {
+            try {
+
+                // ====================================================
+                // NASIONAL → SIMAS
+                // ====================================================
+
+                if ($masjid->type_jadwal_sholat === 'nasional') {
+
+                    $data = $this->simasService->getPrayerSchedule(
+                        $simasRegion['provinsi'],
+                        $simasRegion['kabupaten'],
+                        $date
+                    );
+
+                    $source = 'simas_kemenag';
+                }
+
+                // ====================================================
+                // MUHAMMADIYAH → KHGT
+                // ====================================================
+
+                else {
+
+                    $data = $this->khgtService->getPrayerSchedule(
+                        (float) $masjid->latitude,
+                        (float) $masjid->longitude,
+                        $date
+                    );
+
+                    $source = 'khgt_muhammadiyah';
+                }
+
+                // ====================================================
+                // SIMPAN
+                // ====================================================
+
+                PrayerSchedule::updateOrCreate(
+                    [
+                        'masjid_id' => $masjid->id,
+                        'date' => $date,
+                    ],
+                    [
+                        'imsak' => $this->cleanTime(
+                            $data['imsak'] ?? null
+                        ),
+
+                        'subuh' => $this->cleanTime(
+                            $data['subuh'] ?? null
+                        ),
+
+                        'syuruq' => $this->cleanTime(
+                            $data['terbit'] ?? null
+                        ),
+
+                        'dhuhur' => $this->cleanTime(
+                            $data['dzuhur'] ?? null
+                        ),
+
+                        'ashar' => $this->cleanTime(
+                            $data['ashar'] ?? null
+                        ),
+
+                        'maghrib' => $this->cleanTime(
+                            $data['maghrib'] ?? null
+                        ),
+
+                        'isya' => $this->cleanTime(
+                            $data['isya'] ?? null
+                        ),
+
+                        'source' => $source,
+                    ]
+                );
+
+                $savedDays++;
+
+            } catch (Throwable $e) {
+
+                $failedDays++;
+
+                $failures[] = [
+                    'date' => $date,
+                    'message' => $e->getMessage(),
+                ];
+            }
+        }
+
+        // ============================================================
+        // 12. RESPONSE SYNC
+        // ============================================================
+
+        return response()->json([
+            'success' => true,
+            'message' =>
+                $failedDays > 0
+                    ? 'Sinkronisasi selesai, tetapi ada tanggal yang gagal.'
+                    : 'Jadwal sholat 30 hari berhasil disinkronkan.',
+            'data' => [
+                'masjid_id' => $masjid->id,
+                'type_jadwal_sholat' =>
+                    $masjid->type_jadwal_sholat,
+
+                'start_date' =>
+                    $startDate->format('Y-m-d'),
+
+                'end_date' =>
+                    $endDate->format('Y-m-d'),
+
+                'total_days' => count($dates),
+
+                'existing_days' =>
+                    count($existingDates),
+
+                'requested_days' =>
+                    count($missingDates),
+
+                'saved_days' =>
+                    $savedDays,
+
+                'failed_days' =>
+                    $failedDays,
+
+                'failures' =>
+                    $failures,
+            ],
+        ]);
+    }
+
+    /**
+     * Ambil jadwal sholat hari ini.
+     *
+     * Jika jadwal hari ini sudah ada di database,
+     * langsung dikirim ke Flutter.
+     *
+     * Jika belum ada, sinkronisasi 30 hari dilakukan terlebih dahulu.
+     */
+    public function today(int $masjidId): JsonResponse
+    {
+        // ============================================================
+        // 1. AMBIL MASJID
+        // ============================================================
+
+        $masjid = Masjid::find($masjidId);
+
+        if (!$masjid) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Masjid tidak ditemukan.',
+            ], 404);
+        }
+
+        // ============================================================
+        // 2. CEK STATUS MASJID
+        // ============================================================
+
+        if (!$masjid->is_active) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Masjid tidak aktif.',
+            ], 403);
+        }
+
+        // ============================================================
+        // 3. TANGGAL HARI INI
+        // ============================================================
+
+        $timezone = $masjid->timezone ?: 'Asia/Jakarta';
+
+        $today = Carbon::now($timezone)->format('Y-m-d');
+
+        // ============================================================
+        // 4. CEK DATABASE
+        // ============================================================
+
+        $schedule = PrayerSchedule::where(
+            'masjid_id',
+            $masjid->id
+        )
+            ->where('date', $today)
+            ->first();
+
+        // ============================================================
+        // 5. JIKA BELUM ADA → SYNC 30 HARI
+        // ============================================================
+
+        if (!$schedule) {
+
+            $syncRequest = Request::create(
+                '/api/prayer-schedule/sync',
+                'POST',
                 [
-                    'masjid_id' => $masjid->id,
                     'date' => $today,
-                ],
-                [
-                    'imsak' => $this->cleanTime(
-                        $timings['Imsak'] ?? null
-                    ),
-
-                    'subuh' => $this->cleanTime(
-                        $timings['Fajr'] ?? null
-                    ),
-
-                    'syuruq' => $this->cleanTime(
-                        $timings['Sunrise'] ?? null
-                    ),
-
-                    'dhuhur' => $this->cleanTime(
-                        $timings['Dhuhr'] ?? null
-                    ),
-
-                    'ashar' => $this->cleanTime(
-                        $timings['Asr'] ?? null
-                    ),
-
-                    'maghrib' => $this->cleanTime(
-                        $timings['Maghrib'] ?? null
-                    ),
-
-                    'isya' => $this->cleanTime(
-                        $timings['Isha'] ?? null
-                    ),
-
-                    'source' => 'aladhan',
                 ]
             );
 
-        } catch (Throwable $e) {
+            $syncResponse = $this->sync(
+                $syncRequest,
+                $masjidId
+            );
 
-            return response()->json([
-                'success' => false,
-                'message' =>
-                    'Gagal mengambil jadwal sholat dari AlAdhan.',
-                'error' => $e->getMessage(),
-            ], 500);
+            // Ambil kembali dari database
+            $schedule = PrayerSchedule::where(
+                'masjid_id',
+                $masjid->id
+            )
+                ->where('date', $today)
+                ->first();
+
+            if (!$schedule) {
+                return response()->json([
+                    'success' => false,
+                    'message' =>
+                        'Jadwal sholat hari ini belum tersedia.',
+                    'sync' =>
+                        $syncResponse->getData(true),
+                ], 503);
+            }
         }
+
+        // ============================================================
+        // 6. KIRIM KE FLUTTER
+        // ============================================================
+
+        return response()->json([
+            'success' => true,
+
+            'data' => [
+                'id' => $schedule->id,
+                'masjid_id' => $schedule->masjid_id,
+
+                'date' => $schedule->date->format('Y-m-d'),
+
+                'imsak' => $schedule->imsak,
+                'subuh' => $schedule->subuh,
+                'syuruq' => $schedule->syuruq,
+                'dhuhur' => $schedule->dhuhur,
+                'ashar' => $schedule->ashar,
+                'maghrib' => $schedule->maghrib,
+                'isya' => $schedule->isya,
+
+                'source' => $schedule->source,
+            ],
+        ]);
     }
 
-    // ============================================================
-    // 6. KIRIM JADWAL KE TV
-    // ============================================================
+        /**
+     * Ambil jadwal sholat hari ini sampai 30 hari ke depan.
+     *
+     * Endpoint ini hanya membaca database.
+     * Tidak melakukan request ke SIMAS maupun KHGT.
+     */
+    public function range(int $masjidId): JsonResponse
+    {
+        // ============================================================
+        // 1. AMBIL MASJID
+        // ============================================================
 
-    return response()->json([
-        'success' => true,
+        $masjid = Masjid::find($masjidId);
 
-        'data' => [
-            'id' => $schedule->id,
-            'masjid_id' => $schedule->masjid_id,
-            'date' => $schedule->date->format('Y-m-d'),
+        if (!$masjid) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Masjid tidak ditemukan.',
+            ], 404);
+        }
 
-            'imsak' => $schedule->imsak,
-            'subuh' => $schedule->subuh,
-            'syuruq' => $schedule->syuruq,
-            'dhuhur' => $schedule->dhuhur,
-            'ashar' => $schedule->ashar,
-            'maghrib' => $schedule->maghrib,
-            'isya' => $schedule->isya,
+        // ============================================================
+        // 2. CEK STATUS MASJID
+        // ============================================================
 
-            'source' => $schedule->source,
-        ],
-    ]);
-}
+        if (!$masjid->is_active) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Masjid tidak aktif.',
+            ], 403);
+        }
+
+        // ============================================================
+        // 3. TENTUKAN TANGGAL SESUAI TIMEZONE MASJID
+        // ============================================================
+
+        $timezone = $masjid->timezone ?: 'Asia/Jakarta';
+
+        $startDate = Carbon::now($timezone)->startOfDay();
+
+        $endDate = $startDate->copy()->addDays(29);
+
+        // ============================================================
+        // 4. AMBIL JADWAL DARI DATABASE
+        // ============================================================
+
+        $schedules = PrayerSchedule::where(
+            'masjid_id',
+            $masjid->id
+        )
+            ->whereBetween('date', [
+                $startDate->format('Y-m-d'),
+                $endDate->format('Y-m-d'),
+            ])
+            ->orderBy('date')
+            ->get();
+
+        // ============================================================
+        // 5. FORMAT DATA
+        // ============================================================
+
+        $data = $schedules->map(function ($schedule) {
+            return [
+                'id' => $schedule->id,
+                'masjid_id' => $schedule->masjid_id,
+                'date' => $schedule->date->format('Y-m-d'),
+
+                'imsak' => $schedule->imsak,
+                'subuh' => $schedule->subuh,
+                'syuruq' => $schedule->syuruq,
+                'dhuhur' => $schedule->dhuhur,
+                'ashar' => $schedule->ashar,
+                'maghrib' => $schedule->maghrib,
+                'isya' => $schedule->isya,
+
+                'source' => $schedule->source,
+            ];
+        })->values();
+
+        // ============================================================
+        // 6. RESPONSE
+        // ============================================================
+
+        return response()->json([
+            'success' => true,
+
+            'data' => [
+                'masjid_id' => $masjid->id,
+
+                'start_date' =>
+                    $startDate->format('Y-m-d'),
+
+                'end_date' =>
+                    $endDate->format('Y-m-d'),
+
+                'total_days' =>
+                    $data->count(),
+
+                'schedules' =>
+                    $data,
+            ],
+        ]);
+    }
+
+    /**
+     * Mendapatkan nama provinsi dan kabupaten/kota
+     * berdasarkan kode Kemendagri dari kecamatan_id.
+     *
+     * Contoh:
+     *
+     * kecamatan_id = 33.28.01
+     *
+     * kode provinsi   = 33
+     * kode kabupaten  = 33.28
+     */
+    private function getSimasRegion(
+        Masjid $masjid
+    ): ?array {
+        $kecamatanId = $masjid->kecamatan_id;
+
+        if (!$kecamatanId) {
+            return null;
+        }
+
+        $kodeProvinsi = substr(
+            $kecamatanId,
+            0,
+            2
+        );
+
+        $kodeKabupaten = substr(
+            $kecamatanId,
+            0,
+            5
+        );
+
+        $provinsi = DB::table('wilayah')
+            ->where('kode', $kodeProvinsi)
+            ->value('nama');
+
+        $kabupaten = DB::table('wilayah')
+            ->where('kode', $kodeKabupaten)
+            ->value('nama');
+
+        if (!$provinsi || !$kabupaten) {
+            return null;
+        }
+
+        return [
+            'kode_provinsi' => $kodeProvinsi,
+            'kode_kabupaten' => $kodeKabupaten,
+            'provinsi' => $provinsi,
+            'kabupaten' => $kabupaten,
+        ];
+    }
+
+    /**
+     * Membersihkan format waktu menjadi HH:mm.
+     */
+    private function cleanTime(
+        ?string $time
+    ): ?string {
+        if (!$time) {
+            return null;
+        }
+
+        return substr(
+            trim($time),
+            0,
+            5
+        );
+    }
 }

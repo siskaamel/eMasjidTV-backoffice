@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Http\Controllers\Controller;
+use App\Http\Controllers\Controller; 
 use Illuminate\Http\Request;
 use App\Models\Content;
 
@@ -22,7 +22,8 @@ class PengumumanApiController extends Controller
             // Ambil data content/pengumuman berdasarkan masjid_id yang aktif
             $contents = Content::where('masjid_id', $masjidId)
                 ->where('is_active', true)
-                ->orderBy('order_number', 'asc') // Urutkan berdasarkan order_number jika ada
+                ->orderBy('order_number', 'asc')
+                ->orderBy('id', 'asc')
                 ->get();
 
             return response()->json([

@@ -1,23 +1,52 @@
-public function up(): void
-{
-    Schema::table('contents', function (Blueprint $table) {
-        $table->dropColumn([
-            'thumbnail', 
-            'duration', 
-            'order_number', 
-            'schedule_start', 
-            'schedule_end'
-        ]);
-    });
-}
+<?php
 
-public function down(): void
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
 {
-    Schema::table('contents', function (Blueprint $table) {
-        $table->string('thumbnail')->nullable();
-        $table->integer('duration')->nullable();
-        $table->integer('order_number')->nullable();
-        $table->dateTime('schedule_start')->nullable();
-        $table->dateTime('schedule_end')->nullable();
-    });
-}
+    public function up(): void
+    {
+        Schema::table('contents', function (Blueprint $table) {
+            $columns = [
+                'thumbnail',
+                'duration',
+                'order_number',
+                'schedule_start',
+                'schedule_end',
+            ];
+
+            foreach ($columns as $column) {
+                if (Schema::hasColumn('contents', $column)) {
+                    $table->dropColumn($column);
+                }
+            }
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('contents', function (Blueprint $table) {
+            if (!Schema::hasColumn('contents', 'thumbnail')) {
+                $table->string('thumbnail')->nullable();
+            }
+
+            if (!Schema::hasColumn('contents', 'duration')) {
+                $table->integer('duration')->nullable();
+            }
+
+            if (!Schema::hasColumn('contents', 'order_number')) {
+                $table->integer('order_number')->nullable();
+            }
+
+            if (!Schema::hasColumn('contents', 'schedule_start')) {
+                $table->dateTime('schedule_start')->nullable();
+            }
+
+            if (!Schema::hasColumn('contents', 'schedule_end')) {
+                $table->dateTime('schedule_end')->nullable();
+            }
+        });
+    }
+};

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Device;
 use App\Models\Masjid;
 use App\Models\User;
+use App\Models\Wilayah;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -15,10 +16,22 @@ use Illuminate\Support\Str;
 class MasjidController extends Controller
 {
     /**
-     * Daftar masjid
+     * Daftar semua masjid.
      */
     public function index()
     {
+        $totalMasjid = Masjid::count();
+
+        $totalAktif = Masjid::where(
+            'is_active',
+            true
+        )->count();
+
+        $totalNonaktif = Masjid::where(
+            'is_active',
+            false
+        )->count();
+
         $masjids = Masjid::withCount([
             'users',
             'devices',
@@ -28,239 +41,41 @@ class MasjidController extends Controller
 
         return view(
             'superadmin.masjids.index',
-            compact('masjids')
+            compact(
+                'masjids',
+                'totalMasjid',
+                'totalAktif',
+                'totalNonaktif'
+            )
         );
     }
 
 
     /**
-     * Form tambah masjid
+     * Form tambah masjid.
      */
     public function create()
     {
-        return view('superadmin.masjids.create');
-    }
-
-
-    /**
-     * Simpan masjid + admin + device
-     */
-    public function store(Request $request)
-{
-    $validated = $request->validate([
-        'nama' => [
-            'required',
-            'string',
-            'max:255',
-        ],
-
-        'alamat' => [
-            'required',
-            'string',
-        ],
-
-        'latitude' => [
-            'required',
-            'numeric',
-            'between:-90,90',
-        ],
-
-        'longitude' => [
-            'required',
-            'numeric',
-            'between:-180,180',
-        ],
-
-        'timezone' => [
-            'required',
-            'in:Asia/Jakarta,Asia/Makassar,Asia/Jayapura',
-        ],
-
-        'logo' => [
-            'nullable',
-            'image',
-            'mimes:jpg,jpeg,png,webp',
-            'max:2048',
-        ],
-
-        'is_active' => [
-            'nullable',
-            'boolean',
-        ],
-
-        // ADMIN
-        'admin_name' => [
-            'required',
-            'string',
-            'max:255',
-        ],
-
-        'admin_email' => [
-            'required',
-            'email',
-            'max:255',
-            'unique:users,email',
-        ],
-
-        'admin_password' => [
-            'required',
-            'string',
-            'min:8',
-            'confirmed',
-        ],
-
-        // DEVICE
-        'device_name' => [
-            'required',
-            'string',
-            'max:255',
-        ],
-    ]);
-
-    DB::transaction(function () use ($request, $validated) {
-
-        /*
-        |--------------------------------------------------------------------------
-        | 1. Upload Logo
-        |--------------------------------------------------------------------------
-        */
-
-        $logo = null;
-
-        if ($request->hasFile('logo')) {
-            $logo = $request
-                ->file('logo')
-                ->store('logo-masjid', 'public');
-        }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | 2. Buat Masjid
-        |--------------------------------------------------------------------------
-        */
-
-        $masjid = Masjid::create([
-            'nama' => $validated['nama'],
-            'alamat' => $validated['alamat'],
-            'latitude' => $validated['latitude'],
-            'longitude' => $validated['longitude'],
-            'timezone' => $validated['timezone'],
-            'logo' => $logo,
-            'is_active' => $request->boolean('is_active'),
-        ]);
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | 3. Buat Admin Masjid
-        |--------------------------------------------------------------------------
-        */
-
-        User::create([
-            'masjid_id' => $masjid->id,
-            'role' => 'admin_masjid',
-            'name' => $validated['admin_name'],
-            'email' => $validated['admin_email'],
-            'password' => Hash::make(
-                $validated['admin_password']
-            ),
-        ]);
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | 4. Generate Device Code
-        |--------------------------------------------------------------------------
-        */
-
-        do {
-
-            $deviceCode = 'EMTV-' . strtoupper(
-                Str::random(8)
-            );
-
-        } while (
-            Device::where(
-                'device_code',
-                $deviceCode
-            )->exists()
-        );
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | 5. Buat Device
-        |--------------------------------------------------------------------------
-        */
-
-        Device::create([
-            'masjid_id' => $masjid->id,
-            'nama' => $validated['device_name'],
-            'device_code' => $deviceCode,
-            'is_active' => true,
-        ]);
-    });
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | 6. Kembali ke daftar masjid
-    |--------------------------------------------------------------------------
-    */
-
-    return redirect()
-        ->route('superadmin.masjids.index')
-        ->with(
-            'success',
-            'Masjid, akun admin, dan perangkat TV berhasil didaftarkan.'
-        );
-}
-
-
-    /**
-     * Detail masjid
-     */
-    public function show(Masjid $masjid)
-    {
-        $masjid->load([
-            'users',
-            'devices',
-        ]);
+        $provinsi = Wilayah::whereRaw(
+            'CHAR_LENGTH(kode) = 2'
+        )
+            ->orderBy('nama')
+            ->get();
 
         return view(
-            'superadmin.masjids.show',
-            compact('masjid')
+            'superadmin.masjids.create',
+            compact('provinsi')
         );
     }
 
 
     /**
-     * Form edit
+     * Simpan masjid baru.
      */
-    public function edit(Masjid $masjid)
-    {
-        $masjid->load([
-            'users',
-            'devices',
-        ]);
-
-        return view(
-            'superadmin.masjids.edit',
-            compact('masjid')
-        );
-    }
-
-
-    /**
-     * Update masjid
-     */
-    public function update(
-        Request $request,
-        Masjid $masjid
+    public function store(
+        Request $request
     ) {
         $validated = $request->validate([
-
             'nama' => [
                 'required',
                 'string',
@@ -272,21 +87,294 @@ class MasjidController extends Controller
                 'string',
             ],
 
-            'latitude' => [
+            'emasjid_domain' => [
                 'required',
-                'numeric',
-                'between:-90,90',
+                'string',
+                'max:255',
+                'regex:/^(?!https?:\/\/)(?!www\.)([a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/',
+                'unique:masjids,emasjid_domain',
             ],
 
-            'longitude' => [
+            'kecamatan_id' => [
                 'required',
-                'numeric',
-                'between:-180,180',
+                'string',
+                'regex:/^\d{2}\.\d{2}\.\d{2}$/',
+                'exists:wilayah,kode',
             ],
 
-            'timezone' => [
+            'type_jadwal_sholat' => [
                 'required',
-                'in:Asia/Jakarta,Asia/Makassar,Asia/Jayapura',
+                'in:nasional,muhammadiyah',
+            ],
+
+            'logo' => [
+                'nullable',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:2048',
+            ],
+
+            'is_active' => [
+                'nullable',
+                'boolean',
+            ],
+
+            'admin_name' => [
+                'required',
+                'string',
+                'max:255',
+            ],
+
+            'admin_email' => [
+                'required',
+                'email',
+                'max:255',
+                'unique:users,email',
+            ],
+
+            'admin_password' => [
+                'required',
+                'string',
+                'min:8',
+                'confirmed',
+            ],
+
+            'device_name' => [
+                'required',
+                'string',
+                'max:255',
+            ],
+        ]);
+
+
+        $boundary = DB::table('wilayah_boundaries')
+            ->where(
+                'kode',
+                $validated['kecamatan_id']
+            )
+            ->first();
+
+
+        if (!$boundary) {
+
+            return back()
+                ->withErrors([
+                    'kecamatan_id' =>
+                        'Data koordinat untuk kecamatan yang dipilih belum tersedia.',
+                ])
+                ->withInput();
+        }
+
+
+        $timezone = $this->getTimezoneByProvince(
+            substr(
+                $validated['kecamatan_id'],
+                0,
+                2
+            )
+        );
+
+
+        DB::transaction(function () use (
+            $request,
+            $validated,
+            $boundary,
+            $timezone
+        ) {
+
+            $logo = null;
+
+
+            if ($request->hasFile('logo')) {
+
+                $logo = $request
+                    ->file('logo')
+                    ->store(
+                        'logo-masjid',
+                        'public'
+                    );
+            }
+
+
+            $masjid = Masjid::create([
+                'nama' => $validated['nama'],
+
+                'alamat' => $validated['alamat'],
+
+                'kecamatan_id' =>
+                    $validated['kecamatan_id'],
+
+                'latitude' =>
+                    $boundary->lat,
+
+                'longitude' =>
+                    $boundary->lng,
+
+                'timezone' =>
+                    $timezone,
+
+                'type_jadwal_sholat' =>
+                    $validated['type_jadwal_sholat'],
+
+                'emasjid_domain' =>
+                    $validated['emasjid_domain'],
+
+                'logo' =>
+                    $logo,
+
+                'is_active' =>
+                    $request->boolean(
+                        'is_active'
+                    ),
+            ]);
+
+
+            User::create([
+                'masjid_id' =>
+                    $masjid->id,
+
+                'role' =>
+                    'admin_masjid',
+
+                'name' =>
+                    $validated['admin_name'],
+
+                'email' =>
+                    $validated['admin_email'],
+
+                'password' =>
+                    Hash::make(
+                        $validated['admin_password']
+                    ),
+            ]);
+
+
+            do {
+
+                $deviceCode = 'EMTV-' . strtoupper(
+                    Str::random(8)
+                );
+
+            } while (
+                Device::where(
+                    'device_code',
+                    $deviceCode
+                )->exists()
+            );
+
+
+            Device::create([
+                'masjid_id' =>
+                    $masjid->id,
+
+                'nama' =>
+                    $validated['device_name'],
+
+                'device_code' =>
+                    $deviceCode,
+
+                'is_active' =>
+                    true,
+            ]);
+        });
+
+
+        return redirect()
+            ->route(
+                'superadmin.masjids.index'
+            )
+            ->with(
+                'success',
+                'Masjid, akun admin, dan perangkat TV berhasil didaftarkan.'
+            );
+    }
+
+
+    /**
+     * Detail masjid.
+     */
+    public function show(
+        Masjid $masjid
+    ) {
+        $masjid->load([
+            'users',
+            'devices',
+            'kecamatan',
+        ]);
+
+        return view(
+            'superadmin.masjids.show',
+            compact('masjid')
+        );
+    }
+
+
+    /**
+     * Form edit masjid.
+     */
+    public function edit(
+        Masjid $masjid
+    ) {
+        $masjid->load([
+            'users',
+            'devices',
+            'kecamatan',
+        ]);
+
+        $provinsi = Wilayah::whereRaw(
+            'CHAR_LENGTH(kode) = 2'
+        )
+            ->orderBy('nama')
+            ->get();
+
+        return view(
+            'superadmin.masjids.edit',
+            compact(
+                'masjid',
+                'provinsi'
+            )
+        );
+    }
+
+
+    /**
+     * Update data masjid.
+     */
+    public function update(
+        Request $request,
+        Masjid $masjid
+    ) {
+
+        $validated = $request->validate([
+            'nama' => [
+                'required',
+                'string',
+                'max:255',
+            ],
+
+            'alamat' => [
+                'required',
+                'string',
+            ],
+
+            'emasjid_domain' => [
+                'required',
+                'string',
+                'max:255',
+                'regex:/^(?!https?:\/\/)(?!www\.)([a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/',
+                'unique:masjids,emasjid_domain,' . $masjid->id,
+            ],
+
+            'kecamatan_id' => [
+                'required',
+                'string',
+                'regex:/^\d{2}\.\d{2}\.\d{2}$/',
+                'exists:wilayah,kode',
+            ],
+
+            'type_jadwal_sholat' => [
+                'required',
+                'in:nasional,muhammadiyah',
             ],
 
             'logo' => [
@@ -305,7 +393,85 @@ class MasjidController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | LOGO
+        | Ambil koordinat berdasarkan kecamatan
+        |--------------------------------------------------------------------------
+        */
+
+        $boundary = DB::table('wilayah_boundaries')
+            ->where(
+                'kode',
+                $validated['kecamatan_id']
+            )
+            ->first();
+
+
+        if (!$boundary) {
+
+            return back()
+                ->withErrors([
+                    'kecamatan_id' =>
+                        'Data koordinat untuk kecamatan yang dipilih belum tersedia.',
+                ])
+                ->withInput();
+        }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Tentukan timezone berdasarkan provinsi
+        |--------------------------------------------------------------------------
+        */
+
+        $timezone = $this->getTimezoneByProvince(
+            substr(
+                $validated['kecamatan_id'],
+                0,
+                2
+            )
+        );
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Siapkan data yang akan diperbarui
+        |--------------------------------------------------------------------------
+        */
+
+        $data = [
+            'nama' =>
+                $validated['nama'],
+
+            'alamat' =>
+                $validated['alamat'],
+
+            'emasjid_domain' =>
+                $validated['emasjid_domain'],
+
+            'kecamatan_id' =>
+                $validated['kecamatan_id'],
+
+            'latitude' =>
+                $boundary->lat,
+
+            'longitude' =>
+                $boundary->lng,
+
+            'timezone' =>
+                $timezone,
+
+            'type_jadwal_sholat' =>
+                $validated['type_jadwal_sholat'],
+
+            'is_active' =>
+                $request->boolean(
+                    'is_active'
+                ),
+        ];
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Upload logo baru jika ada
         |--------------------------------------------------------------------------
         */
 
@@ -313,25 +479,37 @@ class MasjidController extends Controller
 
             if ($masjid->logo) {
 
-                Storage::disk('public')
-                    ->delete($masjid->logo);
+                Storage::disk('public')->delete(
+                    $masjid->logo
+                );
             }
 
-            $validated['logo'] = $request
+
+            $data['logo'] = $request
                 ->file('logo')
-                ->store('logo-masjid', 'public');
+                ->store(
+                    'logo-masjid',
+                    'public'
+                );
         }
 
 
-        $validated['is_active'] =
-            $request->boolean('is_active');
+        /*
+        |--------------------------------------------------------------------------
+        | Update data masjid
+        |--------------------------------------------------------------------------
+        */
 
-
-        $masjid->update($validated);
+        $masjid->update(
+            $data
+        );
 
 
         return redirect()
-            ->route('superadmin.masjids.index')
+            ->route(
+                'superadmin.masjids.show',
+                $masjid
+            )
             ->with(
                 'success',
                 'Data masjid berhasil diperbarui.'
@@ -340,19 +518,135 @@ class MasjidController extends Controller
 
 
     /**
-     * Nonaktifkan masjid
+     * Nonaktifkan masjid.
      */
-    public function destroy(Masjid $masjid)
-    {
+    public function destroy(
+        Masjid $masjid
+    ) {
         $masjid->update([
             'is_active' => false,
         ]);
 
         return redirect()
-            ->route('superadmin.masjids.index')
+            ->route(
+                'superadmin.masjids.index'
+            )
             ->with(
                 'success',
                 'Masjid berhasil dinonaktifkan.'
             );
+    }
+
+
+    /**
+     * Ambil daftar kabupaten/kota berdasarkan provinsi.
+     */
+    public function kabupaten(
+        string $kodeProvinsi
+    ) {
+        $kabupaten = Wilayah::whereRaw(
+            'CHAR_LENGTH(kode) = 5'
+        )
+            ->where(
+                'kode',
+                'like',
+                $kodeProvinsi . '.%'
+            )
+            ->orderBy('nama')
+            ->get([
+                'kode',
+                'nama',
+            ]);
+
+        return response()->json(
+            $kabupaten
+        );
+    }
+
+
+    /**
+     * Ambil daftar kecamatan berdasarkan kabupaten/kota.
+     */
+    public function kecamatan(
+        string $kodeKabupaten
+    ) {
+        $kecamatan = Wilayah::whereRaw(
+            'CHAR_LENGTH(kode) = 8'
+        )
+            ->where(
+                'kode',
+                'like',
+                $kodeKabupaten . '.%'
+            )
+            ->orderBy('nama')
+            ->get([
+                'kode',
+                'nama',
+            ]);
+
+        return response()->json(
+            $kecamatan
+        );
+    }
+
+
+    /**
+     * Tentukan timezone berdasarkan kode provinsi.
+     */
+    private function getTimezoneByProvince(
+        string $kodeProvinsi
+    ): string {
+        $wita = [
+            '52',
+            '53',
+            '61',
+            '62',
+            '63',
+            '64',
+            '65',
+            '71',
+            '72',
+            '73',
+            '74',
+            '75',
+            '76',
+        ];
+
+
+        $wit = [
+            '81',
+            '82',
+            '91',
+            '92',
+            '93',
+            '94',
+            '95',
+            '96',
+        ];
+
+
+        if (
+            in_array(
+                $kodeProvinsi,
+                $wit,
+                true
+            )
+        ) {
+            return 'Asia/Jayapura';
+        }
+
+
+        if (
+            in_array(
+                $kodeProvinsi,
+                $wita,
+                true
+            )
+        ) {
+            return 'Asia/Makassar';
+        }
+
+
+        return 'Asia/Jakarta';
     }
 }

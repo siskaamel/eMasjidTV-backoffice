@@ -16,11 +16,15 @@ class Device extends Model
         'is_active',
         'last_seen_at',
         'realtime_token_hash',
+        'theme_color',
+        'theme_layout',
+        'modules',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
         'last_seen_at' => 'datetime',
+        'modules' => 'array',
     ];
 
     /**
@@ -29,6 +33,14 @@ class Device extends Model
     public function masjid()
     {
         return $this->belongsTo(Masjid::class);
+    }
+
+    /**
+     * Device memiliki banyak konten.
+     */
+    public function contents()
+    {
+        return $this->hasMany(Content::class, 'masjid_id'); 
     }
 
     /**

@@ -1,917 +1,1236 @@
 @extends('admin.layouts.app')
 
-@section('title', 'Dashboard')
+@section('title', 'Kelola TV')
 
 @section('content')
 
 @php
-    $device = $selectedDevice ?? null;
-    $deviceOnline = $device ? true : false;
+
+    /*
+    |--------------------------------------------------------------------------
+    | PENGATURAN TEMA
+    |--------------------------------------------------------------------------
+    | 1 tema = layout + warna + font. Daftar tema ada di config/tv_themes.php
+    */
+
+    $tvThemes = config('tv_themes.themes');
+
+    $themeKey = old(
+        'theme',
+        $selectedDevice?->theme_color ?? config('tv_themes.default')
+    );
+
+    if (!array_key_exists($themeKey, $tvThemes)) {
+        $themeKey = config('tv_themes.default');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | DEFAULT MODULES
+    |--------------------------------------------------------------------------
+    */
+
+    $defaultModules = [
+        'jadwal_sholat',
+        'poster',
+        'running_text',
+    ];
+
+    $selectedModules = old(
+        'modules',
+        $selectedDevice?->modules ?? $defaultModules
+    );
+
+    if (!is_array($selectedModules)) {
+        $selectedModules = $defaultModules;
+    }
+
 @endphp
 
-<div class="space-y-8">
 
-    {{-- =========================================================
-        HEADER
-    ========================================================== --}}
+{{-- =============================================================
+     ROOT PAGE
+============================================================== --}}
 
-    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+<div
+    id="kelolaTvPage"
+    class="w-full pb-12"
+>
 
-        <div>
+    <form
+        id="kelolaTvForm"
+        action="{{ route('admin.kelola-tv.update-theme') }}"
+        method="POST"
+        class="space-y-6"
+    >
 
-            <p class="text-sm font-medium text-emerald-600 mb-1">
-                Dashboard Admin
-            </p>
+        @csrf
+        @method('PUT')
 
-            <h1 class="text-3xl font-bold tracking-tight text-gray-900">
-                Assalamualaikum, {{ $user->name }}
-            </h1>
 
-            <p class="mt-2 text-sm text-gray-500">
-                Kelola tampilan TV dan informasi
-                {{ $user->masjid->nama ?? 'masjid Anda' }}
-                dari satu tempat.
-            </p>
+        @if($selectedDevice)
 
-        </div>
+            <input
+                type="hidden"
+                id="deviceCodeInput"
+                name="device_code"
+                value="{{ $selectedDevice->device_code }}"
+            >
 
-        <div class="flex items-center gap-3">
-
-            @if($device)
-
-                <div class="flex items-center gap-3
-                            bg-white
-                            border border-gray-200
-                            rounded-2xl
-                            px-4 py-3
-                            shadow-sm">
-
-                    <div class="relative">
-
-                        <div class="w-10 h-10 rounded-xl
-                                    bg-emerald-50
-                                    flex items-center justify-center">
-
-                            <i class="fa-solid fa-tv text-emerald-600"></i>
-
-                        </div>
-
-                        <span
-                            class="absolute -right-1 -top-1
-                                   w-3 h-3
-                                   rounded-full
-                                   border-2 border-white
-                                   {{ $deviceOnline
-                                        ? 'bg-emerald-500'
-                                        : 'bg-gray-400' }}">
-                        </span>
-
-                    </div>
-
-                    <div>
-
-                        <p class="text-xs text-gray-400">
-                            TV Utama
-                        </p>
-
-                        <p class="text-sm font-semibold text-gray-800">
-                            {{ $device->nama }}
-                        </p>
-
-                    </div>
-
-                </div>
-
-            @endif
-
-        </div>
-
-    </div>
-
-
-    {{-- =========================================================
-        STATISTICS
-    ========================================================== --}}
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-
-        {{-- Total Konten --}}
-        <div class="bg-white
-                    border border-gray-100
-                    rounded-2xl
-                    p-5
-                    shadow-sm">
-
-            <div class="flex items-start justify-between">
-
-                <div>
-
-                    <p class="text-sm text-gray-500">
-                        Total Konten
-                    </p>
-
-                    <p class="text-3xl font-bold text-gray-900 mt-2">
-                        {{ $totalKonten }}
-                    </p>
-
-                    <p class="text-xs text-gray-400 mt-1">
-                        Seluruh konten masjid
-                    </p>
-
-                </div>
-
-                <div class="w-11 h-11
-                            rounded-xl
-                            bg-blue-50
-                            flex items-center justify-center">
-
-                    <i class="fa-solid fa-layer-group text-blue-600"></i>
-
-                </div>
-
-            </div>
-
-        </div>
-
-
-        {{-- Konten Aktif --}}
-        <div class="bg-white
-                    border border-gray-100
-                    rounded-2xl
-                    p-5
-                    shadow-sm">
-
-            <div class="flex items-start justify-between">
-
-                <div>
-
-                    <p class="text-sm text-gray-500">
-                        Konten Aktif
-                    </p>
-
-                    <p class="text-3xl font-bold text-gray-900 mt-2">
-                        {{ $kontenAktif }}
-                    </p>
-
-                    <p class="text-xs text-emerald-600 mt-1">
-                        Sedang tersedia untuk TV
-                    </p>
-
-                </div>
-
-                <div class="w-11 h-11
-                            rounded-xl
-                            bg-emerald-50
-                            flex items-center justify-center">
-
-                    <i class="fa-solid fa-circle-check text-emerald-600"></i>
-
-                </div>
-
-            </div>
-
-        </div>
-
-
-        {{-- Status TV --}}
-        <div class="bg-white
-                    border border-gray-100
-                    rounded-2xl
-                    p-5
-                    shadow-sm">
-
-            <div class="flex items-start justify-between">
-
-                <div>
-
-                    <p class="text-sm text-gray-500">
-                        Status TV
-                    </p>
-
-                    @if($deviceOnline)
-
-                        <p class="text-2xl font-bold text-emerald-600 mt-2">
-                            Online
-                        </p>
-
-                        <p class="text-xs text-gray-400 mt-1">
-                            Perangkat terhubung
-                        </p>
-
-                    @else
-
-                        <p class="text-2xl font-bold text-gray-500 mt-2">
-                            Offline
-                        </p>
-
-                        <p class="text-xs text-gray-400 mt-1">
-                            Perangkat tidak terhubung
-                        </p>
-
-                    @endif
-
-                </div>
-
-                <div class="w-11 h-11
-                            rounded-xl
-                            {{ $deviceOnline
-                                ? 'bg-emerald-50'
-                                : 'bg-gray-100' }}
-                            flex items-center justify-center">
-
-                    <i class="fa-solid fa-wifi
-                            {{ $deviceOnline
-                                ? 'text-emerald-600'
-                                : 'text-gray-400' }}">
-                    </i>
-
-                </div>
-
-            </div>
-
-        </div>
-
-
-        {{-- Pengumuman --}}
-        <div class="bg-white
-                    border border-gray-100
-                    rounded-2xl
-                    p-5
-                    shadow-sm">
-
-            <div class="flex items-start justify-between">
-
-                <div>
-
-                    <p class="text-sm text-gray-500">
-                        Pengumuman
-                    </p>
-
-                    <p class="text-3xl font-bold text-gray-900 mt-2">
-                        {{ $pengumumanTerbaru->count() }}
-                    </p>
-
-                    <p class="text-xs text-gray-400 mt-1">
-                        Pengumuman terbaru
-                    </p>
-
-                </div>
-
-                <div class="w-11 h-11
-                            rounded-xl
-                            bg-amber-50
-                            flex items-center justify-center">
-
-                    <i class="fa-solid fa-bullhorn text-amber-600"></i>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-
-    {{-- =========================================================
-        TV PREVIEW + SIDEBAR
-    ========================================================== --}}
-
-    <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-6">
+        @endif
 
 
         {{-- =====================================================
-            LIVE TV PREVIEW
+             HEADER & TOMBOL AKSI UTAMA
         ====================================================== --}}
 
-        <div class="bg-white
-                    border border-gray-100
-                    rounded-3xl
-                    shadow-sm
-                    overflow-hidden">
+        <div class="flex items-center justify-between gap-4 flex-wrap">
 
-            <div class="px-6 py-5
-                        border-b border-gray-100
-                        flex items-center justify-between">
+            <div>
 
-                <div>
+                <div class="flex items-center gap-3">
 
-                    <div class="flex items-center gap-3">
+                    <div
+                        class="w-11 h-11 rounded-2xl
+                               bg-emerald-50
+                               text-emerald-700
+                               flex items-center justify-center"
+                    >
 
-                        <h2 class="text-lg font-bold text-gray-900">
-                            Live Preview TV
-                        </h2>
-
-                        @if($deviceOnline)
-
-                            <span class="inline-flex items-center gap-1.5
-                                         px-2.5 py-1
-                                         rounded-full
-                                         bg-emerald-50
-                                         text-emerald-700
-                                         text-xs font-semibold">
-
-                                <span class="w-1.5 h-1.5
-                                             rounded-full
-                                             bg-emerald-500">
-                                </span>
-
-                                Live
-
-                            </span>
-
-                        @else
-
-                            <span class="inline-flex items-center gap-1.5
-                                         px-2.5 py-1
-                                         rounded-full
-                                         bg-gray-100
-                                         text-gray-500
-                                         text-xs font-semibold">
-
-                                Offline
-
-                            </span>
-
-                        @endif
+                        <i class="fa-solid fa-tv"></i>
 
                     </div>
 
-                    <p class="text-xs text-gray-400 mt-1">
-                        Tampilan yang sama dengan layar TV masjid.
-                    </p>
+
+                    <div>
+
+                        <h1 class="text-2xl font-bold text-gray-900">
+                            Ganti Tema
+                        </h1>
+
+                        <p class="text-sm text-gray-500 mt-0.5">
+                            Pengaturan tampilan layar TV masjid
+                        </p>
+
+                    </div>
 
                 </div>
 
+            </div>
 
-                @if($device)
 
-                    <a
-                        href="{{ route('display.tv', $device->device_code) }}"
-                        target="_blank"
+            <div class="flex items-center gap-3">
+
+                <button
+                    type="button"
+                    id="refreshPage"
+                    class="inline-flex items-center gap-2
+                           px-4 py-2.5
+                           rounded-xl
+                           border border-gray-200
+                           bg-white
+                           text-gray-700
+                           text-sm
+                           font-semibold
+                           hover:bg-gray-50
+                           transition
+                           shadow-sm"
+                >
+
+                    <i class="fa-solid fa-rotate"></i>
+
+                    Segarkan
+
+                </button>
+
+
+                @if(!$devices->isEmpty())
+
+                    <button
+                        type="submit"
+                        id="saveThemeButton"
                         class="inline-flex items-center gap-2
-                               px-3 py-2
+                               px-4 py-2.5
                                rounded-xl
-                               border border-gray-200
-                               text-gray-600
-                               text-xs font-medium
-                               hover:bg-gray-50
-                               transition">
+                               bg-emerald-800
+                               text-white
+                               text-sm
+                               font-semibold
+                               hover:bg-emerald-950
+                               transition
+                               shadow-sm"
+                    >
 
-                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                        <i class="fa-solid fa-floppy-disk"></i>
 
-                        Buka TV
+                        Simpan Perubahan
 
-                    </a>
+                    </button>
 
                 @endif
 
             </div>
 
+        </div>
 
-            {{-- TV FRAME --}}
 
-            <div class="p-5 lg:p-6">
+        {{-- =====================================================
+             SUCCESS MESSAGE
+        ====================================================== --}}
 
-                @if($device)
+        @if(session('success'))
 
-                    <div class="relative
-                                w-full
-                                aspect-video
-                                rounded-2xl
-                                overflow-hidden
-                                bg-gray-950
-                                ring-1 ring-gray-200">
+            <div
+                class="rounded-2xl
+                       border border-emerald-100
+                       bg-emerald-50
+                       px-5 py-4
+                       flex items-center gap-3
+                       text-sm
+                       text-emerald-800"
+            >
 
-                        <!-- Wrapper scaling presisi 1920x1080 -->
-                        <div style="width: 1920px; height: 1080px; transform: scale(0.308); transform-origin: top left; position: absolute; top: 0; left: 0;">
-                            <iframe
-                                id="tv-preview"
-                                src="{{ asset('tv_preview/index.html') }}?device_code={{ $device->device_code }}&preview=true"
-                                class="w-full h-full border-0"
-                                allow="autoplay; fullscreen"
-                                loading="eager">
-                            </iframe>
-                        </div>
+                <i class="fa-solid fa-circle-check"></i>
+
+                <span>
+                    {{ session('success') }}
+                </span>
+
+            </div>
+
+        @endif
+
+
+        {{-- =====================================================
+             ERROR MESSAGE
+        ====================================================== --}}
+
+        @if($errors->any())
+
+            <div
+                class="rounded-2xl
+                       border border-red-100
+                       bg-red-50
+                       px-5 py-4"
+            >
+
+                <div
+                    class="flex items-center gap-2
+                           text-red-700
+                           font-semibold
+                           text-sm
+                           mb-2"
+                >
+
+                    <i class="fa-solid fa-circle-exclamation"></i>
+
+                    Terjadi kesalahan
+
+                </div>
+
+
+                <ul
+                    class="list-disc
+                           pl-5
+                           text-sm
+                           text-red-600
+                           space-y-1"
+                >
+
+                    @foreach($errors->all() as $error)
+
+                        <li>
+                            {{ $error }}
+                        </li>
+
+                    @endforeach
+
+                </ul>
+
+            </div>
+
+        @endif
+
+
+        {{-- =====================================================
+             DEVICE KOSONG
+        ====================================================== --}}
+
+        @if($devices->isEmpty())
+
+            <div
+                class="bg-white
+                       rounded-3xl
+                       border border-gray-100
+                       shadow-sm
+                       p-12
+                       text-center"
+            >
+
+                <div
+                    class="mx-auto
+                           w-16 h-16
+                           rounded-2xl
+                           bg-gray-50
+                           flex items-center justify-center"
+                >
+
+                    <i
+                        class="fa-solid fa-tv
+                               text-gray-300
+                               text-2xl"
+                    ></i>
+
+                </div>
+
+
+                <h2
+                    class="mt-5
+                           text-lg
+                           font-bold
+                           text-gray-800"
+                >
+
+                    Belum ada perangkat TV
+
+                </h2>
+
+
+                <p
+                    class="mt-2
+                           text-sm
+                           text-gray-500
+                           max-w-md
+                           mx-auto"
+                >
+
+                    Belum ada perangkat TV yang terdaftar
+                    untuk masjid ini.
+
+                </p>
+
+            </div>
+
+        @else
+
+
+            {{-- =================================================
+                 DEVICE SELECTOR BAR
+            ================================================== --}}
+
+            <div
+                class="bg-white
+                       rounded-3xl
+                       border border-gray-100
+                       shadow-sm
+                       p-5"
+            >
+
+                <div
+                    class="flex items-center
+                           justify-between
+                           gap-4
+                           flex-wrap"
+                >
+
+                    <div>
+
+                        <p
+                            class="text-xs
+                                   font-semibold
+                                   text-gray-400
+                                   uppercase
+                                   tracking-wider"
+                        >
+                            Perangkat Aktif
+                        </p>
+
+
+                        <h2
+                            id="activeDeviceName"
+                            class="text-lg
+                                   font-bold
+                                   text-gray-900
+                                   mt-1"
+                        >
+
+                            {{ $selectedDevice?->nama ?? 'Tidak ada perangkat' }}
+
+
+                            @if($selectedDevice?->isOnline())
+
+                                <span
+                                    id="deviceOnlineBadge"
+                                    class="inline-flex
+                                           items-center
+                                           gap-1
+                                           px-2.5
+                                           py-0.5
+                                           rounded-full
+                                           bg-emerald-50
+                                           text-emerald-700
+                                           text-xs
+                                           font-semibold
+                                           ml-2"
+                                >
+
+                                    <span
+                                        class="w-1.5
+                                               h-1.5
+                                               rounded-full
+                                               bg-emerald-500"
+                                    ></span>
+
+                                    Online
+
+                                </span>
+
+                            @endif
+
+                        </h2>
 
                     </div>
 
-                @else
 
-                    <div class="aspect-video
-                                rounded-2xl
-                                bg-gray-50
-                                border border-dashed border-gray-300
-                                flex items-center justify-center">
+                    @if($devices->count() > 1)
 
-                        <div class="text-center">
+                        <div>
 
-                            <div class="w-16 h-16
-                                        mx-auto
-                                        rounded-2xl
-                                        bg-gray-100
-                                        flex items-center justify-center">
-
-                                <i class="fa-solid fa-tv
-                                          text-2xl
-                                          text-gray-400">
-                                </i>
-
-                            </div>
-
-                            <h3 class="mt-4
+                            <select
+                                id="deviceSelector"
+                                class="min-w-[220px]
+                                       rounded-xl
+                                       border-gray-200
                                        text-sm
-                                       font-semibold
-                                       text-gray-700">
+                                       font-medium
+                                       text-gray-700
+                                       focus:border-emerald-500
+                                       focus:ring-emerald-500"
+                            >
 
-                                Belum ada perangkat TV
+                                @foreach($devices as $device)
 
+                                    <option
+                                        value="{{ $device->device_code }}"
+                                        data-name="{{ $device->nama }}"
+                                        {{ $selectedDevice?->id === $device->id ? 'selected' : '' }}
+                                    >
+
+                                        {{ $device->nama }}
+
+                                    </option>
+
+                                @endforeach
+
+                            </select>
+
+                        </div>
+
+                    @endif
+
+                </div>
+
+            </div>
+
+
+            {{-- =================================================
+                 MAIN GRID
+            ================================================== --}}
+
+            <div
+                class="grid
+                       grid-cols-1
+                       xl:grid-cols-[minmax(0,1fr)_380px]
+                       gap-6
+                       items-start"
+            >
+
+
+                {{-- =================================================
+                     KOLOM KIRI
+                ================================================== --}}
+
+                <div class="space-y-6 min-w-0">
+
+
+                    {{-- =================================================
+                         PILIH TEMA (LAYOUT + WARNA + FONT)
+                    ================================================== --}}
+
+                    <div
+                        class="bg-white
+                               rounded-3xl
+                               border border-gray-100
+                               shadow-sm
+                               p-6"
+                    >
+
+                        <div class="mb-4">
+
+                            <h3 class="font-bold text-gray-900">
+                                Pilih Tema Tampilan
                             </h3>
 
-                            <p class="text-xs
-                                      text-gray-400
-                                      mt-1">
-
-                                Hubungkan perangkat TV terlebih dahulu.
-
+                            <p class="text-xs text-gray-500 mt-1">
+                                Cukup pilih satu tema. Layout, warna, dan font
+                                akan berubah sekaligus.
                             </p>
 
                         </div>
 
-                    </div>
 
-                @endif
+                        <div
+                            id="themeOptions"
+                            class="grid grid-cols-1 md:grid-cols-2 gap-4"
+                        >
 
-            </div>
+                            @foreach ($tvThemes as $key => $theme)
 
-        </div>
+                                @php
+                                    $p = $theme['preview'];
+                                    $isSidebar = $theme['layout'] === 'sidebar_left';
+                                @endphp
+
+                                <label class="cursor-pointer block relative">
+
+                                    <input
+                                        type="radio"
+                                        name="theme"
+                                        value="{{ $key }}"
+                                        class="peer sr-only"
+                                        {{ $themeKey === $key ? 'checked' : '' }}
+                                    >
+
+                                    <div
+                                        class="theme-card
+                                               rounded-2xl
+                                               border-2 border-gray-100
+                                               bg-gray-50
+                                               p-3
+                                               transition
+                                               peer-checked:border-emerald-600
+                                               peer-checked:bg-emerald-50
+                                               peer-checked:shadow-md"
+                                    >
+
+                                        {{-- PRATINJAU MINI TV (16:9) --}}
+
+                                        <div
+                                            class="rounded-xl overflow-hidden mb-3 flex flex-col"
+                                            style="aspect-ratio:16/9; background: {{ $p['background'] }};"
+                                        >
+
+                                            {{-- header --}}
+                                            <div
+                                                style="height:18%; background: {{ $p['header'] }};"
+                                                class="flex items-center gap-1 px-2"
+                                            >
+                                                <div style="width:16%; height:60%; background: {{ $p['accent'] }}; border-radius:3px;"></div>
+                                                <div style="width:28%; height:30%; background: {{ $p['card'] }}; opacity:.85; border-radius:3px;"></div>
+                                            </div>
+
+                                            @if ($isSidebar)
+
+                                                <div class="flex flex-1 min-h-0">
+
+                                                    <div
+                                                        style="width:24%; background: {{ $p['panel'] }};"
+                                                        class="p-1 flex flex-col gap-1"
+                                                    >
+                                                        @for ($i = 0; $i < 5; $i++)
+                                                            <div
+                                                                style="flex:1; border-radius:3px; background: {{ $i === 1 ? $p['accent'] : $p['card'] }};"
+                                                            ></div>
+                                                        @endfor
+                                                    </div>
+
+                                                    <div class="flex-1 p-2">
+                                                        <div style="width:100%; height:100%; border-radius:4px; background: rgba(255,255,255,.12);"></div>
+                                                    </div>
+
+                                                </div>
+
+                                                <div style="height:12%; background: {{ $p['header'] }};"></div>
+
+                                            @else
+
+                                                <div class="flex-1 p-2 min-h-0">
+                                                    <div style="width:100%; height:100%; border-radius:4px; background: rgba(255,255,255,.12);"></div>
+                                                </div>
+
+                                                <div
+                                                    style="height:24%; background: {{ $p['panel'] }};"
+                                                    class="flex gap-1 p-1"
+                                                >
+                                                    @for ($i = 0; $i < 7; $i++)
+                                                        <div
+                                                            style="flex:1; border-radius:3px; background: {{ $i === 3 ? $p['accent'] : $p['card'] }};"
+                                                        ></div>
+                                                    @endfor
+                                                </div>
+
+                                                <div style="height:12%; background: {{ $p['header'] }};"></div>
+
+                                            @endif
+
+                                        </div>
 
 
-        {{-- =====================================================
-            SIDEBAR DASHBOARD
-        ====================================================== --}}
+                                        <span class="text-sm font-bold text-gray-900 block">
+                                            {{ $theme['name'] }}
+                                        </span>
 
-        <div class="space-y-6">
+                                        <span class="text-xs text-gray-500 block mt-0.5">
+                                            {{ $theme['description'] }}
+                                        </span>
 
+                                        <div class="flex flex-wrap gap-1.5 mt-2">
 
-            {{-- DEVICE STATUS --}}
+                                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-gray-200 text-gray-600">
+                                                {{ $isSidebar ? 'Sidebar Kiri' : 'Bottom Bar' }}
+                                            </span>
 
-            <div class="bg-white
-                        border border-gray-100
-                        rounded-3xl
-                        shadow-sm
-                        p-6">
+                                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white border border-gray-200 text-gray-600">
+                                                {{ $theme['font'] }}
+                                            </span>
 
-                <div class="flex items-center justify-between">
+                                        </div>
 
-                    <div>
+                                    </div>
 
-                        <p class="text-xs text-gray-400">
-                            Perangkat
-                        </p>
+                                    {{-- centang saat dipilih --}}
+                                    <span
+                                        class="hidden peer-checked:flex
+                                               absolute top-5 right-5
+                                               w-6 h-6 rounded-full
+                                               bg-emerald-600 text-white
+                                               items-center justify-center
+                                               text-xs shadow"
+                                    >
+                                        <i class="fa-solid fa-check"></i>
+                                    </span>
 
-                        <h3 class="text-base
-                                   font-bold
-                                   text-gray-900
-                                   mt-1">
+                                </label>
 
-                            {{ $device?->nama ?? 'Belum tersedia' }}
-
-                        </h3>
-
-                    </div>
-
-                    @if($deviceOnline)
-
-                        <div class="w-10 h-10
-                                    rounded-xl
-                                    bg-emerald-50
-                                    flex items-center justify-center">
-
-                            <i class="fa-solid fa-wifi
-                                    text-emerald-600">
-                            </i>
+                            @endforeach
 
                         </div>
 
-                    @else
+                    </div>
 
-                        <div class="w-10 h-10
-                                    rounded-xl
-                                    bg-gray-100
-                                    flex items-center justify-center">
 
-                            <i class="fa-solid fa-wifi
-                                    text-gray-400">
-                            </i>
+                </div>
+
+
+                {{-- =================================================
+                     KOLOM KANAN
+                ================================================== --}}
+
+                <div class="space-y-6 min-w-0">
+
+
+                    {{-- =================================================
+                         KONTEN YANG DITAMPILKAN
+                    ================================================== --}}
+
+                    <div
+                        class="bg-white
+                               rounded-3xl
+                               border border-gray-100
+                               shadow-sm
+                               p-6"
+                    >
+
+                        <h3 class="font-bold text-gray-900">
+                            Konten yang Ditampilkan
+                        </h3>
+
+                        <p class="text-xs text-gray-500 mt-1 mb-4">
+                            Pilih modul mana yang akan ditampilkan di TV.
+                        </p>
+
+
+                        <div class="space-y-3">
+
+
+                            {{-- JAM DIGITAL & TANGGAL --}}
+
+                            <label
+                                class="flex
+                                       items-center
+                                       justify-between
+                                       p-3
+                                       rounded-2xl
+                                       border border-gray-100
+                                       bg-gray-50/50
+                                       cursor-pointer"
+                            >
+
+                                <div class="flex items-center gap-3">
+
+                                    <div
+                                        class="w-8 h-8
+                                               rounded-xl
+                                               bg-emerald-50
+                                               text-emerald-700
+                                               flex
+                                               items-center
+                                               justify-center
+                                               text-xs"
+                                    >
+
+                                        <i class="fa-solid fa-clock"></i>
+
+                                    </div>
+
+
+                                    <div>
+
+                                        <p
+                                            class="text-xs
+                                                   font-bold
+                                                   text-gray-900"
+                                        >
+
+                                            Jam Digital & Tanggal
+
+                                        </p>
+
+                                        <p class="text-[10px] text-gray-400">
+
+                                            Selalu terlihat
+
+                                        </p>
+
+                                    </div>
+
+                                </div>
+
+
+                                <input
+                                    type="checkbox"
+                                    checked
+                                    disabled
+                                    class="rounded
+                                           border-gray-300
+                                           text-emerald-600
+                                           focus:ring-emerald-500
+                                           w-4
+                                           h-4"
+                                >
+
+                            </label>
+
+
+                            {{-- JADWAL SHOLAT --}}
+
+                            <label
+                                class="flex
+                                       items-center
+                                       justify-between
+                                       p-3
+                                       rounded-2xl
+                                       border border-gray-100
+                                       hover:bg-gray-50
+                                       cursor-pointer
+                                       transition"
+                            >
+
+                                <div class="flex items-center gap-3">
+
+                                    <div
+                                        class="w-8 h-8
+                                               rounded-xl
+                                               bg-emerald-50
+                                               text-emerald-700
+                                               flex
+                                               items-center
+                                               justify-center
+                                               text-xs"
+                                    >
+
+                                        <i class="fa-solid fa-calendar-days"></i>
+
+                                    </div>
+
+
+                                    <div>
+
+                                        <p
+                                            class="text-xs
+                                                   font-bold
+                                                   text-gray-900"
+                                        >
+
+                                            Jadwal Sholat
+
+                                        </p>
+
+                                        <p class="text-[10px] text-gray-400">
+
+                                            5 waktu sholat + syuruq
+
+                                        </p>
+
+                                    </div>
+
+                                </div>
+
+
+                                <input
+                                    type="checkbox"
+                                    name="modules[]"
+                                    value="jadwal_sholat"
+                                    {{ in_array('jadwal_sholat', $selectedModules) ? 'checked' : '' }}
+                                    class="rounded
+                                           border-gray-300
+                                           text-emerald-600
+                                           focus:ring-emerald-500
+                                           w-4
+                                           h-4"
+                                >
+
+                            </label>
+
+
+                            {{-- POSTER --}}
+
+                            <label
+                                class="flex
+                                       items-center
+                                       justify-between
+                                       p-3
+                                       rounded-2xl
+                                       border border-gray-100
+                                       hover:bg-gray-50
+                                       cursor-pointer
+                                       transition"
+                            >
+
+                                <div class="flex items-center gap-3">
+
+                                    <div
+                                        class="w-8 h-8
+                                               rounded-xl
+                                               bg-emerald-50
+                                               text-emerald-700
+                                               flex
+                                               items-center
+                                               justify-center
+                                               text-xs"
+                                    >
+
+                                        <i class="fa-solid fa-images"></i>
+
+                                    </div>
+
+
+                                    <div>
+
+                                        <p
+                                            class="text-xs
+                                                   font-bold
+                                                   text-gray-900"
+                                        >
+
+                                            Poster / Tampilan Slide
+
+                                        </p>
+
+                                        <p class="text-[10px] text-gray-400">
+
+                                            Tampilkan gambar unggahan
+
+                                        </p>
+
+                                    </div>
+
+                                </div>
+
+
+                                <input
+                                    type="checkbox"
+                                    name="modules[]"
+                                    value="poster"
+                                    {{ in_array('poster', $selectedModules) ? 'checked' : '' }}
+                                    class="rounded
+                                           border-gray-300
+                                           text-emerald-600
+                                           focus:ring-emerald-500
+                                           w-4
+                                           h-4"
+                                >
+
+                            </label>
+
+
+                            {{-- TEKS BERJALAN --}}
+
+                            <label
+                                class="flex
+                                       items-center
+                                       justify-between
+                                       p-3
+                                       rounded-2xl
+                                       border border-gray-100
+                                       hover:bg-gray-50
+                                       cursor-pointer
+                                       transition"
+                            >
+
+                                <div class="flex items-center gap-3">
+
+                                    <div
+                                        class="w-8 h-8
+                                               rounded-xl
+                                               bg-emerald-50
+                                               text-emerald-700
+                                               flex
+                                               items-center
+                                               justify-center
+                                               text-xs"
+                                    >
+
+                                        <i class="fa-solid fa-text-width"></i>
+
+                                    </div>
+
+
+                                    <div>
+
+                                        <p
+                                            class="text-xs
+                                                   font-bold
+                                                   text-gray-900"
+                                        >
+
+                                            Teks Berjalan
+
+                                        </p>
+
+                                        <p class="text-[10px] text-gray-400">
+
+                                            Pita teks di bagian bawah
+
+                                        </p>
+
+                                    </div>
+
+                                </div>
+
+
+                                <input
+                                    type="checkbox"
+                                    name="modules[]"
+                                    value="running_text"
+                                    {{ in_array('running_text', $selectedModules) ? 'checked' : '' }}
+                                    class="rounded
+                                           border-gray-300
+                                           text-emerald-600
+                                           focus:ring-emerald-500
+                                           w-4
+                                           h-4"
+                                >
+
+                            </label>
+
 
                         </div>
 
-                    @endif
-
-                </div>
-
-
-                <div class="mt-6 space-y-4">
-
-
-                    <div class="flex items-center justify-between">
-
-                        <span class="text-sm text-gray-500">
-                            Status
-                        </span>
-
-                        @if($deviceOnline)
-
-                            <span class="text-sm
-                                         font-semibold
-                                         text-emerald-600">
-
-                                Online
-
-                            </span>
-
-                        @else
-
-                            <span class="text-sm
-                                         font-semibold
-                                         text-gray-400">
-
-                                Offline
-
-                            </span>
-
-                        @endif
-
-                    </div>
-
-
-                    <div class="flex items-center justify-between">
-
-                        <span class="text-sm text-gray-500">
-                            Kode perangkat
-                        </span>
-
-                        <span class="text-xs
-                                     font-mono
-                                     text-gray-700">
-
-                            {{ $device?->device_code ?? '-' }}
-
-                        </span>
-
-                    </div>
-
-
-                    <div class="flex items-center justify-between">
-
-                        <span class="text-sm text-gray-500">
-                            Heartbeat
-                        </span>
-
-                        <span class="text-xs text-gray-500">
-
-                            @if($device?->last_seen_at)
-
-                                {{ $device->last_seen_at->diffForHumans() }}
-
-                            @else
-
-                                Belum pernah
-
-                            @endif
-
-                        </span>
-
                     </div>
 
                 </div>
 
             </div>
 
+        @endif
 
-            {{-- PENGUMUMAN TERBARU --}}
-
-            <div class="bg-white
-                        border border-gray-100
-                        rounded-3xl
-                        shadow-sm
-                        p-6">
-
-                <div class="flex items-center justify-between mb-5">
-
-                    <div>
-
-                        <h3 class="text-base
-                                   font-bold
-                                   text-gray-900">
-
-                            Pengumuman Terbaru
-
-                        </h3>
-
-                        <p class="text-xs text-gray-400 mt-1">
-                            Konten informasi masjid
-                        </p>
-
-                    </div>
-
-                    <a
-                        href="{{ route('admin.pengumuman.index') }}"
-                        class="text-xs
-                               font-semibold
-                               text-emerald-600
-                               hover:text-emerald-700">
-
-                        Lihat semua
-
-                    </a>
-
-                </div>
-
-
-                @if($pengumumanTerbaru->isEmpty())
-
-                    <div class="py-8 text-center">
-
-                        <i class="fa-solid fa-bullhorn
-                                text-2xl
-                                text-gray-300">
-                        </i>
-
-                        <p class="text-xs
-                                text-gray-400
-                                mt-3">
-
-                            Belum ada pengumuman.
-
-                        </p>
-
-                    </div>
-
-                @else
-
-                    <div class="space-y-3">
-
-                        @foreach($pengumumanTerbaru as $item)
-
-                            <div class="p-3
-                                        rounded-xl
-                                        bg-gray-50
-                                        border border-gray-100">
-
-                                <p class="text-sm
-                                        font-semibold
-                                        text-gray-800
-                                        line-clamp-1">
-
-                                    {{ $item->title }}
-
-                                </p>
-
-                                <p class="text-xs
-                                        text-gray-500
-                                        mt-1
-                                        line-clamp-2">
-
-                                    {{ $item->content_text }}
-
-                                </p>
-
-                            </div>
-
-                        @endforeach
-
-                    </div>
-
-                @endif
-
-            </div>
-
-
-        </div>
-
-    </div>
-
+    </form>
 
 </div>
 
-@if($masjid && $device)
+
+{{-- =============================================================
+     PAGE-SCOPED STYLE
+============================================================== --}}
+
+<style>
+
+    /*
+    |--------------------------------------------------------------------------
+    | ROOT
+    |--------------------------------------------------------------------------
+    |
+    | Jangan memberikan height tetap kepada halaman Kelola TV.
+    | Biarkan tinggi mengikuti seluruh isi halaman.
+    |
+    */
+
+    #kelolaTvPage {
+        width: 100%;
+        min-height: 0 !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        position: relative;
+    }
+
+
+    #kelolaTvPage,
+    #kelolaTvPage *,
+    #kelolaTvPage form {
+        box-sizing: border-box;
+    }
+
+
+    #kelolaTvPage form {
+        width: 100%;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | MAIN GRID
+    |--------------------------------------------------------------------------
+    */
+
+    #kelolaTvPage .grid {
+        min-height: 0;
+    }
+
+
+    #kelolaTvPage .space-y-6 {
+        min-height: 0;
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | KARTU TEMA
+    |--------------------------------------------------------------------------
+    */
+
+    .theme-card {
+        user-select: none;
+        position: relative;
+    }
+
+
+    .theme-card:hover {
+        transform: translateY(-1px);
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | PASTIKAN LABEL TIDAK MEMOTONG ISI
+    |--------------------------------------------------------------------------
+    */
+
+    #themeOptions label {
+        display: block;
+        min-width: 0;
+        height: auto;
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | SCROLLBAR
+    |--------------------------------------------------------------------------
+    |
+    | Tidak membuat Kelola TV sendiri menjadi scroll container.
+    |
+    */
+
+    #kelolaTvPage::-webkit-scrollbar {
+        width: 8px;
+    }
+
+
+    #kelolaTvPage::-webkit-scrollbar-thumb {
+        border-radius: 999px;
+        background: rgba(107, 114, 128, 0.35);
+    }
+
+
+    #kelolaTvPage::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+</style>
+
 
 <script>
 
 document.addEventListener('DOMContentLoaded', function () {
 
-    // ============================================================
-    // KONFIGURASI
-    // ============================================================
 
-    const masjidId = @json($masjid->id);
-    const deviceCode = @json($device->device_code);
+    /*
+    |--------------------------------------------------------------------------
+    | REFRESH PAGE
+    |--------------------------------------------------------------------------
+    */
 
-    const iframe = document.getElementById('tv-preview');
-
-
-    console.log('==========================================');
-    console.log('ADMIN DASHBOARD REALTIME');
-    console.log('Masjid ID:', masjidId);
-    console.log('Device:', deviceCode);
-    console.log('==========================================');
+    const refreshButton =
+        document.getElementById('refreshPage');
 
 
-    // ============================================================
-    // VALIDASI ECHO
-    // ============================================================
+    if (refreshButton) {
 
-    if (!window.Echo) {
+        refreshButton.addEventListener(
+            'click',
+            function () {
 
-        console.error(
-            'ADMIN REALTIME: Laravel Echo tidak tersedia.'
-        );
+                window.location.reload();
 
-        return;
-    }
-
-
-    // ============================================================
-    // VALIDASI IFRAME
-    // ============================================================
-
-    if (!iframe) {
-
-        console.warn(
-            'ADMIN REALTIME: iframe TV tidak ditemukan.'
-        );
-
-        return;
-    }
-
-
-    // ============================================================
-    // KIRIM EVENT KE IFRAME
-    // ============================================================
-
-    function sendToTvPreview(type, data) {
-
-        if (!iframe.contentWindow) {
-
-            console.warn(
-                'ADMIN REALTIME: iframe belum siap.'
-            );
-
-            return;
-        }
-
-
-        iframe.contentWindow.postMessage(
-            {
-                source: 'emasjid-admin',
-                type: type,
-                data: data,
-            },
-            window.location.origin
-        );
-
-
-        console.log(
-            'ADMIN REALTIME: event dikirim ke preview',
-            type,
-            data
-        );
-    }
-
-
-    // ============================================================
-    // IFRAME READY
-    // ============================================================
-
-    iframe.addEventListener('load', function () {
-
-        console.log(
-            'ADMIN REALTIME: iframe TV siap.'
-        );
-
-        sendToTvPreview(
-            'preview-ready',
-            {
-                masjid_id: masjidId,
-                device_code: deviceCode,
             }
         );
 
-    });
+    }
 
 
-    // ============================================================
-    // SUBSCRIBE CHANNEL MASJID
-    // ============================================================
+    /*
+    |--------------------------------------------------------------------------
+    | DEVICE SELECTOR
+    |--------------------------------------------------------------------------
+    */
 
-    const channelName = `masjid.${masjidId}`;
-
-    console.log(
-        'ADMIN REALTIME: subscribe →',
-        channelName
-    );
+    const deviceSelector =
+        document.getElementById('deviceSelector');
 
 
-    window.Echo
-        .private(channelName)
-        .listen('.MasjidIdentityUpdated', function (event) {
-
-            console.log(
-                'ADMIN REALTIME: MasjidIdentityUpdated diterima',
-                event
-            );
+    const deviceCodeInput =
+        document.getElementById('deviceCodeInput');
 
 
-            // ====================================================
-            // UPDATE ELEMEN DASHBOARD
-            // ====================================================
+    if (deviceSelector) {
 
-            updateDashboardMasjid(event);
+        deviceSelector.addEventListener(
+            'change',
+            function () {
 
-
-            // ====================================================
-            // KIRIM UPDATE KE PREVIEW TV
-            // ====================================================
-
-            sendToTvPreview(
-                'masjid-identity-updated',
-                event
-            );
-
-        });
+                const deviceCode =
+                    this.value;
 
 
-    console.log(
-        'ADMIN REALTIME: channel listener aktif.'
-    );
+                if (deviceCodeInput) {
+
+                    deviceCodeInput.value =
+                        deviceCode;
+
+                }
+
+
+                const currentUrl =
+                    new URL(
+                        window.location.href
+                    );
+
+
+                currentUrl.searchParams.set(
+                    'device',
+                    deviceCode
+                );
+
+
+                window.location.href =
+                    currentUrl.toString();
+
+            }
+        );
+
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | FORM SUBMIT PROTECTION
+    |--------------------------------------------------------------------------
+    */
+
+    const kelolaTvForm =
+        document.getElementById(
+            'kelolaTvForm'
+        );
+
+
+    if (kelolaTvForm) {
+
+        kelolaTvForm.addEventListener(
+            'submit',
+            function () {
+
+                const submitButton =
+                    document.getElementById(
+                        'saveThemeButton'
+                    );
+
+
+                if (!submitButton) {
+                    return;
+                }
+
+
+                submitButton.disabled =
+                    true;
+
+
+                submitButton.classList.add(
+                    'opacity-70',
+                    'cursor-not-allowed'
+                );
+
+
+                const originalText =
+                    submitButton.innerHTML;
+
+
+                submitButton.innerHTML = `
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                    Menyimpan...
+                `;
+
+
+                setTimeout(
+                    function () {
+
+                        if (
+                            document.body.contains(
+                                submitButton
+                            )
+                        ) {
+
+                            submitButton.disabled =
+                                false;
+
+
+                            submitButton.classList.remove(
+                                'opacity-70',
+                                'cursor-not-allowed'
+                            );
+
+
+                            submitButton.innerHTML =
+                                originalText;
+
+                        }
+
+                    },
+                    10000
+                );
+
+            }
+        );
+
+    }
 
 });
 
-
-// ================================================================
-// UPDATE IDENTITAS DI DASHBOARD
-// ================================================================
-
-function updateDashboardMasjid(data)
-{
-
-    console.log(
-        'ADMIN REALTIME: update dashboard',
-        data
-    );
-
-
-    // ============================================================
-    // NAMA MASJID
-    // ============================================================
-
-    document
-        .querySelectorAll('[data-masjid-name]')
-        .forEach(function (element) {
-
-            element.textContent =
-                data.nama ?? '';
-
-        });
-
-
-    // ============================================================
-    // ALAMAT
-    // ============================================================
-
-    document
-        .querySelectorAll('[data-masjid-address]')
-        .forEach(function (element) {
-
-            element.textContent =
-                data.alamat ?? '';
-
-        });
-
-
-    // ============================================================
-    // LOGO
-    // ============================================================
-
-    document
-        .querySelectorAll('[data-masjid-logo]')
-        .forEach(function (element) {
-
-            if (data.logo) {
-
-                element.src =
-                    '/storage/' + data.logo;
-
-            }
-
-        });
-
-}
-
 </script>
-
-@endif
 
 @endsection

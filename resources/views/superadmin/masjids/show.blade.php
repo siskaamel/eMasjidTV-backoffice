@@ -189,6 +189,235 @@
 
     </div>
 
+    {{-- INFORMASI LOKASI & INTEGRASI --}}
+<div
+    class="bg-gray-900 rounded-xl
+           border border-gray-800
+           shadow-sm overflow-hidden"
+>
+
+    <div
+        class="px-5 py-4
+               border-b border-gray-800
+               bg-gray-800"
+    >
+
+        <h2 class="text-sm font-semibold text-white">
+            Lokasi & Integrasi
+        </h2>
+
+        <p class="text-xs text-gray-400 mt-1">
+            Informasi lokasi otomatis dan koneksi layanan eMasjid.
+        </p>
+
+    </div>
+
+
+    <div class="p-5">
+
+        <div
+            class="grid grid-cols-1
+                   sm:grid-cols-2
+                   lg:grid-cols-3
+                   gap-5"
+        >
+
+            {{-- DOMAIN EMASJID --}}
+            <div>
+
+                <p
+                    class="text-xs
+                           font-medium
+                           text-gray-500
+                           uppercase
+                           tracking-wide"
+                >
+                    Domain eMasjid
+                </p>
+
+                @if($masjid->emasjid_domain)
+
+                    <p
+                        class="text-sm
+                               font-medium
+                               text-emerald-400
+                               mt-1
+                               break-all"
+                    >
+                        {{ $masjid->emasjid_domain }}
+                    </p>
+
+                @else
+
+                    <p
+                        class="text-sm
+                               text-gray-500
+                               mt-1"
+                    >
+                        Belum terhubung
+                    </p>
+
+                @endif
+
+            </div>
+
+            {{-- TYPE JADWAL SHOLAT --}}
+                <div>
+
+                    <p
+                        class="text-xs
+                            font-medium
+                            text-gray-500
+                            uppercase
+                            tracking-wide"
+                    >
+                        Jadwal Sholat
+                    </p>
+
+                    <p
+                        class="text-sm
+                            font-medium
+                            text-white
+                            mt-1"
+                    >
+                        {{ $masjid->type_jadwal_sholat === 'muhammadiyah'
+                            ? 'Muhammadiyah'
+                            : 'Nasional' }}
+                    </p>
+
+                </div>
+
+
+            {{-- KECAMATAN --}}
+            <div>
+
+                <p
+                    class="text-xs
+                           font-medium
+                           text-gray-500
+                           uppercase
+                           tracking-wide"
+                >
+                    Kecamatan
+                </p>
+
+                <p
+                    class="text-sm
+                           font-medium
+                           text-white
+                           mt-1"
+                >
+                    {{ $masjid->kecamatan?->nama ?? '-' }}
+                </p>
+
+            </div>
+
+
+            {{-- TIMEZONE --}}
+            <div>
+
+                <p
+                    class="text-xs
+                           font-medium
+                           text-gray-500
+                           uppercase
+                           tracking-wide"
+                >
+                    Timezone
+                </p>
+
+                <p
+                    class="text-sm
+                           font-medium
+                           text-white
+                           mt-1"
+                >
+                    {{ $masjid->timezone ?? '-' }}
+                </p>
+
+            </div>
+
+
+            {{-- LATITUDE --}}
+            <div>
+
+                <p
+                    class="text-xs
+                           font-medium
+                           text-gray-500
+                           uppercase
+                           tracking-wide"
+                >
+                    Latitude
+                </p>
+
+                <p
+                    class="text-sm
+                           font-mono
+                           text-gray-300
+                           mt-1"
+                >
+                    {{ $masjid->latitude ?? '-' }}
+                </p>
+
+            </div>
+
+
+            {{-- LONGITUDE --}}
+            <div>
+
+                <p
+                    class="text-xs
+                           font-medium
+                           text-gray-500
+                           uppercase
+                           tracking-wide"
+                >
+                    Longitude
+                </p>
+
+                <p
+                    class="text-sm
+                           font-mono
+                           text-gray-300
+                           mt-1"
+                >
+                    {{ $masjid->longitude ?? '-' }}
+                </p>
+
+            </div>
+
+
+            {{-- KODE KECAMATAN --}}
+            <div>
+
+                <p
+                    class="text-xs
+                           font-medium
+                           text-gray-500
+                           uppercase
+                           tracking-wide"
+                >
+                    Kode Kecamatan
+                </p>
+
+                <p
+                    class="text-sm
+                           font-mono
+                           text-gray-300
+                           mt-1"
+                >
+                    {{ $masjid->kecamatan_id ?? '-' }}
+                </p>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
 
     {{-- INFORMASI STATISTIK --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">

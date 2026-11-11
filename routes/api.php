@@ -5,6 +5,9 @@ use Illuminate\Support\Facades\Broadcast;
 use App\Http\Controllers\Api\DisplayController;
 use App\Http\Controllers\Api\PrayerScheduleController;
 use App\Http\Controllers\Api\PengumumanApiController;
+use App\Http\Controllers\Api\DonationController;
+use App\Http\Controllers\Api\RunningTextApiController;
+use App\Http\Controllers\SuperAdmin\MasjidController;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Response;
 
@@ -44,11 +47,15 @@ Route::get(
     [PrayerScheduleController::class, 'today']
 );
 
+Route::get('/prayer-schedules/{masjidId}/range', [PrayerScheduleController::class, 'range']);
+
 Route::post('/broadcasting/auth', function (\Illuminate\Http\Request $request) {
     return Broadcast::auth($request);
 });
 
 Route::get('/masjid/{masjidId}/pengumuman', [PengumumanApiController::class, 'index']);
+
+Route::get('/masjid/{masjidId}/running-text', [RunningTextApiController::class, 'index']);
 
 Route::get('/display/media/{path}', function (string $path) {
 
@@ -68,3 +75,9 @@ Route::get('/display/media/{path}', function (string $path) {
         'Cache-Control' => 'public, max-age=3600',
     ]);
 })->where('path', '.*');
+
+Route::get('/donations/recent/{masjidId}', [DonationController::class, 'recent']);
+
+Route::get('/wilayah/kabupaten/{kodeProvinsi}', [MasjidController::class, 'kabupaten']);
+
+Route::get('/wilayah/kecamatan/{kodeKabupaten}', [MasjidController::class, 'kecamatan']);
