@@ -8,26 +8,21 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('masjids', function (Blueprint $table) {
-            $table->char('kecamatan_id', 7)
-                ->nullable()
-                ->after('alamat');
-
-            $table->foreign('kecamatan_id')
-                ->references('id')
-                ->on('kecamatan')
-                ->nullOnDelete();
-
-            $table->index('kecamatan_id');
-        });
+        if (!Schema::hasColumn('masjids', 'kecamatan_id')) {
+            Schema::table('masjids', function (Blueprint $table) {
+                $table->string('kecamatan_id', 13)
+                    ->nullable()
+                    ->after('alamat');
+            });
+        }
     }
 
     public function down(): void
     {
-        Schema::table('masjids', function (Blueprint $table) {
-            $table->dropForeign(['kecamatan_id']);
-            $table->dropIndex(['kecamatan_id']);
-            $table->dropColumn('kecamatan_id');
-        });
+        if (Schema::hasColumn('masjids', 'kecamatan_id')) {
+            Schema::table('masjids', function (Blueprint $table) {
+                $table->dropColumn('kecamatan_id');
+            });
+        }
     }
 };
