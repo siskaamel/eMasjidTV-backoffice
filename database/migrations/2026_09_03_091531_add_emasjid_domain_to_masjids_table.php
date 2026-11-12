@@ -6,19 +6,13 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::table('masjids', function (Blueprint $table) {
-            $table->string('emasjid_domain')->nullable()->after('theme_layout');
+            $table->string('emasjid_domain')->nullable();
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::table('masjids', function (Blueprint $table) {
