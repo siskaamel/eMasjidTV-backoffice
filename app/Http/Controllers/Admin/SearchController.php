@@ -108,7 +108,7 @@ class SearchController extends Controller
 
         }
 
-        return view('admin.search.index', compact(
+        return view('Admin.search.index', compact(
             'keyword',
             'contents',
             'menus'

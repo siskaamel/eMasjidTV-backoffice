@@ -25,7 +25,7 @@ class ActivityLogController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        return view('admin.activity-log.index', compact(
+        return view('Admin.activity-log.index', compact(
             'user',
             'masjid',
             'activityLogs'

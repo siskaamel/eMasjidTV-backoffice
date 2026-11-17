@@ -33,12 +33,9 @@ class SettingController extends Controller
             ]);
 
         return view(
-            'admin.settings.index',
-            compact(
-                'masjid',
-                'provinsi'
-            )
-        );
+    'Admin.settings.informasi',
+    compact('masjid','provinsi')
+);
     }
 
 
@@ -137,7 +134,7 @@ class SettingController extends Controller
 
 
         return view(
-            'admin.settings.waktu-sholat',
+            'Admin.settings.waktu-sholat',
             compact(
                 'masjid',
                 'prayers',
@@ -533,7 +530,7 @@ public function updateWaktuSholat(
                 : '';
 
         return view(
-            'admin.settings.identitas',
+            'Admin.settings.identitas',
             compact(
                 'masjid',
                 'provinsi',
@@ -862,7 +859,7 @@ public function updateWaktuSholat(
         $masjid = Auth::user()->masjid;
 
         return view(
-            'admin.settings.tampilan-mode-sholat',
+            'Admin.settings.tampilan-mode-sholat',
             compact('masjid')
         );
     }

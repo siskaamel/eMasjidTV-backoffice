@@ -85,7 +85,7 @@ class KelolaTvController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        return view('admin.kelolatv.index', [
+        return view('Admin.kelolatv.index', [
             'user' => $user,
             'masjid' => $masjid,
             'devices' => $devices,
