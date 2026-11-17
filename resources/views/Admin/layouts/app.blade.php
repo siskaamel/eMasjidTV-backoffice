@@ -31,13 +31,13 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
 <div class="flex h-screen overflow-hidden">
 
 
-    @include('admin.partials.sidebar')
+    @include('Admin.partials.sidebar')
 
 
     <div class="flex-1 flex flex-col overflow-y-auto">
 
 
-        @include('admin.partials.header')
+        @include('Admin.partials.header')
 
 
         <main class="p-8">
