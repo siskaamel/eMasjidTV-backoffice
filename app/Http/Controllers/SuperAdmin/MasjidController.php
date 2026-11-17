@@ -10,7 +10,6 @@ use App\Models\Wilayah;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class MasjidController extends Controller
@@ -109,8 +108,8 @@ class MasjidController extends Controller
 
             'logo' => [
                 'nullable',
+                'file',
                 'image',
-                'mimes:jpg,jpeg,png,webp',
                 'max:2048',
             ],
 
@@ -186,14 +185,8 @@ class MasjidController extends Controller
 
 
             if ($request->hasFile('logo')) {
-
-                $logo = $request
-                    ->file('logo')
-                    ->store(
-                        'logo-masjid',
-                        'public'
-                    );
-            }
+    $logo = $this->saveLogo($request->file('logo'));
+}
 
 
             $masjid = Masjid::create([
@@ -379,8 +372,8 @@ class MasjidController extends Controller
 
             'logo' => [
                 'nullable',
+                'file',
                 'image',
-                'mimes:jpg,jpeg,png,webp',
                 'max:2048',
             ],
 
@@ -468,6 +461,8 @@ class MasjidController extends Controller
                 ),
         ];
 
+        $oldLogo = $masjid->logo;
+
 
         /*
         |--------------------------------------------------------------------------
@@ -476,22 +471,8 @@ class MasjidController extends Controller
         */
 
         if ($request->hasFile('logo')) {
-
-            if ($masjid->logo) {
-
-                Storage::disk('public')->delete(
-                    $masjid->logo
-                );
-            }
-
-
-            $data['logo'] = $request
-                ->file('logo')
-                ->store(
-                    'logo-masjid',
-                    'public'
-                );
-        }
+    $data['logo'] = $this->saveLogo($request->file('logo'));
+}
 
 
         /*
@@ -500,9 +481,21 @@ class MasjidController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $masjid->update(
-            $data
-        );
+        $masjid->update($data);
+
+// Hapus logo lama setelah logo baru berhasil disimpan
+if (
+    $request->hasFile('logo') &&
+    $oldLogo &&
+    str_starts_with($oldLogo, 'logo-masjid/') &&
+    basename($oldLogo) === substr($oldLogo, strlen('logo-masjid/'))
+) {
+    $oldLogoPath = storage_path('app/public/' . $oldLogo);
+
+    if (is_file($oldLogoPath)) {
+        unlink($oldLogoPath);
+    }
+}
 
 
         return redirect()
@@ -588,6 +581,39 @@ class MasjidController extends Controller
             $kecamatan
         );
     }
+
+    private function saveLogo($file): string
+{
+    $imageInfo = getimagesize($file->getPathname());
+
+    if (!$imageInfo) {
+        throw new \RuntimeException('File bukan gambar yang valid.');
+    }
+
+    $allowedMime = [
+        'image/jpeg' => 'jpg',
+        'image/png'  => 'png',
+        'image/webp' => 'webp',
+    ];
+
+    $mime = $imageInfo['mime'] ?? '';
+
+    if (!isset($allowedMime[$mime])) {
+        throw new \RuntimeException('Format logo tidak didukung.');
+    }
+
+    $directory = storage_path('app/public/logo-masjid');
+
+    if (!is_dir($directory)) {
+        mkdir($directory, 0755, true);
+    }
+
+    $filename = Str::uuid() . '.' . $allowedMime[$mime];
+
+    $file->move($directory, $filename);
+
+    return 'logo-masjid/' . $filename;
+}
 
 
     /**
