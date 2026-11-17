@@ -246,7 +246,7 @@ class UserController extends Controller
         $user->update($data);
 
         return redirect()
-            ->route('superadmin.users.show', $user)
+            ->route('superadmin.users.index')
             ->with(
                 'success',
                 'Data pengguna berhasil diperbarui.'
