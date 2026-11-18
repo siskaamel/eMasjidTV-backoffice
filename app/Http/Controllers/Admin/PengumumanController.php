@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
@@ -41,6 +40,19 @@ class PengumumanController extends Controller
         Request $request,
         AudioWaveformService $waveformService
     ) {
+        /*
+         * Validasi teks dan URL berdasarkan tipe konten.
+         */
+        $contentTextRules = ['nullable', 'string'];
+
+        if ($request->type === 'quote') {
+            $contentTextRules = ['required', 'string'];
+        }
+
+        if (in_array($request->type, ['youtube', 'stream'], true)) {
+            $contentTextRules = ['required', 'url', 'max:2048'];
+        }
+
         $request->validate([
             'title' => [
                 'required',
@@ -50,14 +62,10 @@ class PengumumanController extends Controller
 
             'type' => [
                 'required',
-                'in:quote,image,video,audio'
+                'in:quote,image,video,audio,youtube,stream'
             ],
 
-            'content_text' => [
-                'nullable',
-                'required_if:type,quote',
-                'string'
-            ],
+            'content_text' => $contentTextRules,
 
             'duration' => [
                 'nullable',
@@ -83,11 +91,23 @@ class PengumumanController extends Controller
             'title.required' =>
                 'Judul konten wajib diisi.',
 
+            'type.in' =>
+                'Jenis konten tidak valid.',
+
+            'content_text.required' =>
+                'Teks atau URL konten wajib diisi.',
+
+            'content_text.url' =>
+                'URL YouTube atau Live Streaming tidak valid.',
+
             'duration.integer' =>
                 'Durasi harus berupa angka.',
 
             'order_number.integer' =>
                 'Urutan tampil harus berupa angka.',
+
+            'file_path.required_if' =>
+                'File konten wajib diunggah.',
 
             'file_path.max' =>
                 'Ukuran file terlalu besar! Maksimal ukuran yang diizinkan adalah 100 MB.',
@@ -100,7 +120,7 @@ class PengumumanController extends Controller
         $waveform = null;
 
         /*
-         * Upload file
+         * Upload file.
          */
         if ($request->hasFile('file_path')) {
 
@@ -158,15 +178,18 @@ class PengumumanController extends Controller
 
         /*
          * Simpan content.
+         * URL YouTube dan stream disimpan di content_text.
          */
         $content = Content::create([
             'masjid_id' => $masjidId,
             'title' => $request->title,
             'type' => $request->type,
 
-            'content_text' => $request->type === 'quote'
-                ? $request->content_text
-                : null,
+            'content_text' => in_array(
+                $request->type,
+                ['quote', 'youtube', 'stream'],
+                true
+            ) ? $request->content_text : null,
 
             'file_path' => $filePath,
 
@@ -229,6 +252,19 @@ class PengumumanController extends Controller
             'has_file' => !empty($pengumuman->file_path),
         ];
 
+        /*
+         * Validasi teks dan URL berdasarkan tipe konten.
+         */
+        $contentTextRules = ['nullable', 'string'];
+
+        if ($request->type === 'quote') {
+            $contentTextRules = ['required', 'string'];
+        }
+
+        if (in_array($request->type, ['youtube', 'stream'], true)) {
+            $contentTextRules = ['required', 'url', 'max:2048'];
+        }
+
         $request->validate([
             'title' => [
                 'required',
@@ -238,14 +274,10 @@ class PengumumanController extends Controller
 
             'type' => [
                 'required',
-                'in:quote,image,video,audio'
+                'in:quote,image,video,audio,youtube,stream'
             ],
 
-            'content_text' => [
-                'nullable',
-                'required_if:type,quote',
-                'string'
-            ],
+            'content_text' => $contentTextRules,
 
             'duration' => [
                 'nullable',
@@ -270,6 +302,15 @@ class PengumumanController extends Controller
             'title.required' =>
                 'Judul konten wajib diisi.',
 
+            'type.in' =>
+                'Jenis konten tidak valid.',
+
+            'content_text.required' =>
+                'Teks atau URL konten wajib diisi.',
+
+            'content_text.url' =>
+                'URL YouTube atau Live Streaming tidak valid.',
+
             'duration.integer' =>
                 'Durasi harus berupa angka.',
 
@@ -282,6 +323,22 @@ class PengumumanController extends Controller
             'file_path.mimes' =>
                 'Format file tidak didukung.',
         ]);
+
+        /*
+         * Jika tipe diubah menjadi quote, youtube, atau stream,
+         * hapus file lama karena tipe tersebut tidak menggunakan upload.
+         */
+        if (
+            in_array($request->type, ['quote', 'youtube', 'stream'], true)
+            && $pengumuman->file_path
+        ) {
+            if (Storage::disk('public')->exists($pengumuman->file_path)) {
+                Storage::disk('public')->delete($pengumuman->file_path);
+            }
+
+            $pengumuman->file_path = null;
+            $pengumuman->waveform = null;
+        }
 
         /*
          * Jika upload file baru.
@@ -382,10 +439,13 @@ class PengumumanController extends Controller
 
         $pengumuman->type = $request->type;
 
-        $pengumuman->content_text =
-            $request->type === 'quote'
-                ? $request->content_text
-                : null;
+        $pengumuman->content_text = in_array(
+            $request->type,
+            ['quote', 'youtube', 'stream'],
+            true
+        )
+            ? $request->content_text
+            : null;
 
         $pengumuman->duration =
             $request->duration ?? 10;
