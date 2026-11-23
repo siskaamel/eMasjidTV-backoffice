@@ -68,6 +68,20 @@ return [
             ],
         ],
 
+            'modern_gray' => [
+            'name'        => 'Abu-abu Modern',
+            'description' => 'Abu-abu modern dengan header putih, jam di tengah, dan jadwal sholat di sisi kiri.',
+            'layout'      => 'sidebar_left',
+            'font'        => 'Montserrat',
+            'preview'     => [
+                'header'     => '#FFFFFF',
+                'background' => '#0F1115',
+                'panel'      => '#2B2F36',
+                'card'       => '#F3F4F6',
+                'accent'     => '#9CA3AF',
+            ],
+        ],
+
     ],
 
 ];
