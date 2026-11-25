@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\RunningTextApiController;
 use App\Http\Controllers\SuperAdmin\MasjidController;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Response;
+use App\Http\Controllers\Api\AppUpdateController;
 
 Route::get('/display/device/{deviceCode}', [
     DisplayController::class,
@@ -81,3 +82,68 @@ Route::get('/donations/recent/{masjidId}', [DonationController::class, 'recent']
 Route::get('/wilayah/kabupaten/{kodeProvinsi}', [MasjidController::class, 'kabupaten']);
 
 Route::get('/wilayah/kecamatan/{kodeKabupaten}', [MasjidController::class, 'kecamatan']);
+
+/*
+|--------------------------------------------------------------------------
+| APP UPDATE (OTA)
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware('auth:device')->group(function () {
+
+    Route::get(
+        '/app-update/check',
+        [AppUpdateController::class, 'check']
+    )->name('api.app-update.check');
+
+    Route::get(
+        '/app-update/download/{id}',
+        [AppUpdateController::class, 'download']
+    )->whereNumber('id')
+     ->name('api.app-update.download');
+
+});
+
+/*
+|--------------------------------------------------------------------------
+| APP RELEASE MANAGEMENT (SUPER ADMIN)
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware(['auth:sanctum', 'superadmin'])
+    ->prefix('admin/app-releases')
+    ->name('api.admin.app-releases.')
+    ->group(function () {
+
+        Route::post('/upload', [
+            AppUpdateController::class,
+            'upload'
+        ])->name('upload');
+
+        Route::post('/{id}/activate', [
+            AppUpdateController::class,
+            'activate'
+        ])->whereNumber('id')
+          ->name('activate');
+
+    });
+
+/*
+|--------------------------------------------------------------------------
+| DEBUG PHP UPLOAD CONFIG (SEMENTARA)
+|--------------------------------------------------------------------------
+*/
+
+
+    Route::middleware('auth:sanctum')->get('/debug/php-upload-config', function () {
+    return response()->json([
+        'sapi' => PHP_SAPI,
+        'php_version' => PHP_VERSION,
+        'upload_max_filesize' => ini_get('upload_max_filesize'),
+        'post_max_size' => ini_get('post_max_size'),
+        'memory_limit' => ini_get('memory_limit'),
+        'max_execution_time' => ini_get('max_execution_time'),
+        'max_input_time' => ini_get('max_input_time'),
+        'loaded_ini' => php_ini_loaded_file(),
+    ]);
+});
