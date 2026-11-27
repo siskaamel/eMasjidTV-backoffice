@@ -147,5 +147,8 @@ Route::middleware(['auth:sanctum', 'superadmin'])
         'loaded_ini' => php_ini_loaded_file(),
         'fileinfo_loaded' => extension_loaded('fileinfo'),
         'finfo_class_exists' => class_exists(\finfo::class),
+        'scanned_ini' => php_ini_scanned_files(),
+        'extension_dir' => ini_get('extension_dir'),
+        'fileinfo_ini' => ini_get('fileinfo'),
     ]);
 });
