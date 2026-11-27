@@ -145,5 +145,7 @@ Route::middleware(['auth:sanctum', 'superadmin'])
         'max_execution_time' => ini_get('max_execution_time'),
         'max_input_time' => ini_get('max_input_time'),
         'loaded_ini' => php_ini_loaded_file(),
+        'fileinfo_loaded' => extension_loaded('fileinfo'),
+        'finfo_class_exists' => class_exists(\finfo::class),
     ]);
 });
