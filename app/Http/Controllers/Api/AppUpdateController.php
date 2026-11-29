@@ -103,7 +103,7 @@ public function download(int $id)
 
     /**
  * Mengunggah APK rilis baru.
- * Rilis baru tidak langsung diaktifkan.
+ * dan langsung diaktifkan.
  */
 
 public function upload(Request $request)
@@ -210,21 +210,32 @@ public function upload(Request $request)
             throw new \RuntimeException('Gagal membaca informasi file APK.');
         }
 
-        $release = AppRelease::create([
-            'version_name' => $validated['version_name'],
-            'version_code' => $validated['version_code'],
-            'platform' => 'android_tv',
-            'apk_path' => $apkPath,
-            'apk_size' => $apkSize,
-            'apk_sha256' => $apkHash,
-            'changelog' => $validated['changelog'] ?? null,
-            'is_active' => false,
-            'created_by' => $request->user()->id,
-        ]);
+        $release = DB::transaction(function () use (
+    $validated,
+    $apkPath,
+    $apkSize,
+    $apkHash,
+    $request
+) {
+    AppRelease::where('platform', 'android_tv')
+        ->update(['is_active' => false]);
+
+    return AppRelease::create([
+        'version_name' => $validated['version_name'],
+        'version_code' => $validated['version_code'],
+        'platform' => 'android_tv',
+        'apk_path' => $apkPath,
+        'apk_size' => $apkSize,
+        'apk_sha256' => $apkHash,
+        'changelog' => $validated['changelog'] ?? null,
+        'is_active' => true,
+        'created_by' => $request->user()->id,
+    ]);
+});
 
         return response()->json([
             'success' => true,
-            'message' => 'APK berhasil diunggah. Rilis belum diaktifkan.',
+            'message' => 'APK berhasil diunggah dan langsung diaktifkan.',
             'data' => [
                 'id' => $release->id,
                 'version_name' => $release->version_name,
