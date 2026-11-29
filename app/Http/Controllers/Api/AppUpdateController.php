@@ -96,6 +96,7 @@ class AppUpdateController extends Controller
  * Mengunggah APK rilis baru.
  * Rilis baru tidak langsung diaktifkan.
  */
+
 public function upload(Request $request)
 {
     $validated = $request->validate([
@@ -115,36 +116,91 @@ public function upload(Request $request)
         ],
     ]);
 
+    // Pastikan version code selalu lebih tinggi dari rilis sebelumnya.
     $latestVersion = AppRelease::where('platform', 'android_tv')
-    ->max('version_code');
+        ->max('version_code');
 
-if (
-    $latestVersion !== null &&
-    (int) $validated['version_code'] <= (int) $latestVersion
-) {
-    return response()->json([
-        'success' => false,
-        'message' => 'Version code harus lebih tinggi dari rilis sebelumnya.',
-    ], 422);
-}
+    if (
+        $latestVersion !== null &&
+        (int) $validated['version_code'] <= (int) $latestVersion
+    ) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Version code harus lebih tinggi dari rilis sebelumnya.',
+        ], 422);
+    }
 
     $file = $request->file('apk');
 
-    // Hitung ukuran dan SHA-256 dari APK asli.
-    $apkSize = $file->getSize();
-    $apkHash = hash_file('sha256', $file->getRealPath());
-
-    // Simpan di storage/app/app-updates.
-    $apkPath = $file->store('app-updates', 'local');
-
-    if (!$apkPath) {
+    // Pastikan file benar-benar merupakan upload yang valid.
+    if (!$file || !$file->isValid()) {
         return response()->json([
             'success' => false,
-            'message' => 'Gagal menyimpan file APK.',
+            'message' => 'File APK tidak valid atau gagal diunggah.',
+        ], 422);
+    }
+
+    // Periksa signature awal file ZIP.
+    // APK Android menggunakan format ZIP.
+    $handle = fopen($file->getPathname(), 'rb');
+
+    if ($handle === false) {
+        return response()->json([
+            'success' => false,
+            'message' => 'File APK tidak dapat dibaca.',
+        ], 422);
+    }
+
+    $signature = fread($handle, 4);
+    fclose($handle);
+
+    if ($signature !== "PK\x03\x04") {
+        return response()->json([
+            'success' => false,
+            'message' => 'Isi file bukan arsip APK/ZIP yang dikenali.',
+        ], 422);
+    }
+
+    // Siapkan folder penyimpanan tanpa menggunakan Laravel Storage.
+    $directory = storage_path('app/app-updates');
+
+    if (
+        !is_dir($directory) &&
+        !mkdir($directory, 0755, true) &&
+        !is_dir($directory)
+    ) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Folder penyimpanan APK tidak dapat dibuat.',
+        ], 500);
+    }
+
+    // Buat nama file unik agar tidak menimpa rilis lain.
+    $apkFileName = 'eMasjidTV-build-'
+        . $validated['version_code']
+        . '-'
+        . bin2hex(random_bytes(8))
+        . '.apk';
+
+    $apkPath = 'app-updates/' . $apkFileName;
+    $destination = $directory . DIRECTORY_SEPARATOR . $apkFileName;
+
+    // Pindahkan file upload langsung menggunakan fungsi PHP.
+    if (!move_uploaded_file($file->getPathname(), $destination)) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Gagal menyimpan file APK ke server.',
         ], 500);
     }
 
     try {
+        $apkSize = filesize($destination);
+        $apkHash = hash_file('sha256', $destination);
+
+        if ($apkSize === false || $apkHash === false) {
+            throw new \RuntimeException('Gagal membaca informasi file APK.');
+        }
+
         $release = AppRelease::create([
             'version_name' => $validated['version_name'],
             'version_code' => $validated['version_code'],
@@ -171,10 +227,15 @@ if (
         ], 201);
 
     } catch (\Throwable $e) {
-        Storage::disk('local')->delete($apkPath);
+        // Hapus file jika penyimpanan data rilis ke database gagal.
+        if (file_exists($destination)) {
+            @unlink($destination);
+        }
+
         throw $e;
     }
 }
+
 
 /**
  * Mengaktifkan satu rilis dan menonaktifkan rilis sebelumnya.
