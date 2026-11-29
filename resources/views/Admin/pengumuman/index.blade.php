@@ -132,6 +132,18 @@
                                         Teks
                                     </span>
 
+                                @elseif ($item->type === 'youtube')
+
+    <span class="text-red-600 font-medium">
+        Video YouTube
+    </span>
+
+@elseif ($item->type === 'stream')
+
+    <span class="text-red-600 font-medium">
+        Live Streaming
+    </span>
+
                                 @else
 
                                     <span class="text-gray-400">

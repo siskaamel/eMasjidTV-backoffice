@@ -79,40 +79,34 @@
             </label>
 
             <select
-                name="type"
-                id="content-type-select"
-                class="w-full h-10 px-3 rounded-md border border-gray-300 text-sm outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600/20 bg-white"
-            >
+    name="type"
+    id="content-type-select"
+    class="w-full h-10 px-3 rounded-md border border-gray-300 text-sm outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600/20 bg-white"
+>
+    <option value="quote" {{ old('type', $pengumuman->type) === 'quote' ? 'selected' : '' }}>
+        📝 Teks / Pengumuman / Kutipan
+    </option>
 
-                <option
-                    value="quote"
-                    {{ old('type', $pengumuman->type) === 'quote' ? 'selected' : '' }}
-                >
-                    📝 Teks / Pengumuman / Kutipan
-                </option>
+    <option value="image" {{ old('type', $pengumuman->type) === 'image' ? 'selected' : '' }}>
+        🖼️ Gambar / Poster / Foto
+    </option>
 
-                <option
-                    value="image"
-                    {{ old('type', $pengumuman->type) === 'image' ? 'selected' : '' }}
-                >
-                    🖼️ Gambar / Poster / Foto
-                </option>
+    <option value="video" {{ old('type', $pengumuman->type) === 'video' ? 'selected' : '' }}>
+        🎥 Video Kajian / Dakwah
+    </option>
 
-                <option
-                    value="video"
-                    {{ old('type', $pengumuman->type) === 'video' ? 'selected' : '' }}
-                >
-                    🎥 Video Kajian / Dakwah
-                </option>
+    <option value="audio" {{ old('type', $pengumuman->type) === 'audio' ? 'selected' : '' }}>
+        🔊 Suara / Murottal / Audio
+    </option>
 
-                <option
-                    value="audio"
-                    {{ old('type', $pengumuman->type) === 'audio' ? 'selected' : '' }}
-                >
-                    🔊 Suara / Murottal / Audio
-                </option>
+    <option value="youtube" {{ old('type', $pengumuman->type) === 'youtube' ? 'selected' : '' }}>
+        ▶️ Video YouTube
+    </option>
 
-            </select>
+    <option value="stream" {{ old('type', $pengumuman->type) === 'stream' ? 'selected' : '' }}>
+        📡 Live Streaming YouTube
+    </option>
+</select>
 
         </div>
 
@@ -160,6 +154,35 @@
             >{{ old('content_text', $pengumuman->content_text) }}</textarea>
 
         </div>
+
+        {{-- URL YOUTUBE / LIVE STREAMING --}}
+
+<div id="section-url-group" class="mb-4" style="display: none;">
+
+    <label
+        id="url-label-title"
+        class="block text-xs font-medium text-gray-700 mb-1"
+    >
+        URL Konten
+    </label>
+
+    <input
+        type="url"
+        name="content_text"
+        id="input-content-url"
+        value="{{ old('content_text', $pengumuman->content_text) }}"
+        placeholder="https://www.youtube.com/watch?v=..."
+        disabled
+        class="w-full h-10 px-3 rounded-md border border-gray-300 text-sm outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600/20"
+    >
+
+    <p id="url-hint" class="text-[11px] text-gray-400 mt-1">
+        Masukkan URL konten YouTube.
+    </p>
+
+</div>
+
+
 
 
         {{-- =========================================================
@@ -366,46 +389,69 @@
 ========================================================== --}}
 
 <script>
+    const typeSelect = document.getElementById('content-type-select');
 
-    const typeSelect =
-        document.getElementById('content-type-select');
+    const sectionTextGroup = document.getElementById('section-text-group');
+    const sectionUrlGroup = document.getElementById('section-url-group');
+    const sectionMediaGroup = document.getElementById('section-media-group');
 
-    const sectionTextGroup =
-        document.getElementById('section-text-group');
-
-    const sectionMediaGroup =
-        document.getElementById('section-media-group');
-
-
-    function updateFormVisibility() {
-
-        const type = typeSelect.value;
-
-        if (type === 'quote') {
-
-            sectionTextGroup.style.display = 'block';
-
-            sectionMediaGroup.style.display = 'none';
-
-        } else {
-
-            sectionTextGroup.style.display = 'none';
-
-            sectionMediaGroup.style.display = 'block';
-
-        }
-
-    }
-
-
-    typeSelect.addEventListener(
-        'change',
-        updateFormVisibility
+    const textInput = document.querySelector(
+        '#section-text-group textarea[name="content_text"]'
     );
 
+    const urlInput = document.getElementById('input-content-url');
+    const urlLabelTitle = document.getElementById('url-label-title');
+    const urlHint = document.getElementById('url-hint');
+
+    const mediaInput = document.getElementById('media-file');
+
+    function updateFormVisibility() {
+        const type = typeSelect.value;
+
+        const isQuote = type === 'quote';
+        const isYoutube = type === 'youtube';
+        const isStream = type === 'stream';
+
+        const isUrlContent = isYoutube || isStream;
+        const isFileContent = ['image', 'video', 'audio'].includes(type);
+
+        // Tampilkan bagian sesuai jenis konten
+        sectionTextGroup.style.display = isQuote ? 'block' : 'none';
+        sectionUrlGroup.style.display = isUrlContent ? 'block' : 'none';
+        sectionMediaGroup.style.display = isFileContent ? 'block' : 'none';
+
+        // Aktifkan hanya input yang digunakan
+        textInput.disabled = !isQuote;
+        textInput.required = isQuote;
+
+        urlInput.disabled = !isUrlContent;
+        urlInput.required = isUrlContent;
+
+        mediaInput.disabled = !isFileContent;
+        mediaInput.required = false;
+
+        if (isYoutube) {
+            urlLabelTitle.textContent = 'URL Video YouTube';
+            urlInput.placeholder =
+                'https://www.youtube.com/watch?v=...';
+
+            urlHint.textContent =
+                'Masukkan link video YouTube yang ingin ditampilkan di TV.';
+        }
+
+        if (isStream) {
+            urlLabelTitle.textContent = 'URL Live Streaming YouTube';
+            urlInput.placeholder =
+                'https://www.youtube.com/watch?v=...';
+
+            urlHint.textContent =
+                'Masukkan URL live streaming YouTube yang ingin ditampilkan di TV.';
+        }
+    }
+
+    typeSelect.addEventListener('change', updateFormVisibility);
 
     updateFormVisibility();
-
 </script>
 
 @endsection
