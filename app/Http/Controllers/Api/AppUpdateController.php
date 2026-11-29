@@ -60,38 +60,47 @@ class AppUpdateController extends Controller
     /**
      * Mengunduh APK rilis aktif.
      */
-    public function download(int $id)
-    {
-        $release = AppRelease::where('id', $id)
-            ->where('platform', 'android_tv')
-            ->where('is_active', true)
-            ->first();
+    
+/**
+ * Mengunduh APK rilis aktif.
+ */
+public function download(int $id)
+{
+    $release = AppRelease::where('id', $id)
+        ->where('platform', 'android_tv')
+        ->where('is_active', true)
+        ->first();
 
-        if (!$release) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Rilis aplikasi tidak ditemukan atau tidak aktif.',
-            ], 404);
-        }
-
-        $disk = Storage::disk('local');
-
-        if (!$disk->exists($release->apk_path)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'File APK tidak ditemukan di server.',
-            ], 404);
-        }
-
-        return response()->download(
-            $disk->path($release->apk_path),
-            'eMasjidTV-update.apk',
-            [
-                'Content-Type' => 'application/vnd.android.package-archive',
-                'Cache-Control' => 'no-store, private',
-            ]
-        );
+    if (!$release) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Rilis aplikasi tidak ditemukan atau tidak aktif.',
+        ], 404);
     }
+
+    // Ambil nama file saja untuk mencegah akses ke luar folder APK.
+    $fileName = basename($release->apk_path);
+
+    $filePath = storage_path('app/app-updates/' . $fileName);
+
+    // Periksa keberadaan dan keterbacaan file secara langsung.
+    if (!is_file($filePath) || !is_readable($filePath)) {
+        return response()->json([
+            'success' => false,
+            'message' => 'File APK tidak ditemukan di server.',
+        ], 404);
+    }
+
+    return response()->download(
+        $filePath,
+        'eMasjidTV-update.apk',
+        [
+            'Content-Type' => 'application/vnd.android.package-archive',
+            'Cache-Control' => 'no-store, private',
+        ]
+    );
+}
+
     /**
  * Mengunggah APK rilis baru.
  * Rilis baru tidak langsung diaktifkan.
