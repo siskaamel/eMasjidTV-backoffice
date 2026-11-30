@@ -16,6 +16,8 @@
             Waktu Sholat
         </h1>
 
+
+
         <p class="mt-1 text-sm text-gray-500">
             Atur sumber jadwal sholat serta durasi Adzan, Iqomah,
             dan Mode Sholat untuk setiap waktu sholat.
@@ -496,7 +498,7 @@
                     DESKTOP TABLE
                 ================================================== --}}
 
-                <div class="hidden md:block overflow-x-auto">
+                <div id="desktop-prayer-settings" class="hidden md:block overflow-x-auto">
 
                     <table class="w-full">
 
@@ -676,7 +678,7 @@
                     MOBILE CARDS
                 ================================================== --}}
 
-                <div class="md:hidden space-y-5">
+                <div id="mobile-prayer-settings" class="md:hidden space-y-5">
 
                     @foreach($prayers as $prayer => $label)
 
@@ -865,8 +867,37 @@
 
         </div>
 
-    </form>
+        </form>
 
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const desktop = document.getElementById('desktop-prayer-settings');
+    const mobile = document.getElementById('mobile-prayer-settings');
+
+    const mediaQuery = window.matchMedia('(min-width: 768px)');
+
+    function updatePrayerInputs() {
+
+        const isDesktop = mediaQuery.matches;
+
+        desktop.querySelectorAll('input').forEach(function (input) {
+            input.disabled = !isDesktop;
+        });
+
+        mobile.querySelectorAll('input').forEach(function (input) {
+            input.disabled = isDesktop;
+        });
+
+    }
+
+    updatePrayerInputs();
+
+    mediaQuery.addEventListener('change', updatePrayerInputs);
+
+});
+</script>
 
 @endsection
